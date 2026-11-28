@@ -610,3 +610,4 @@ body { background: linear-gradient(180deg, #FCEFF7 0%, #F6EAFB 55%, #FBEFF6 100%
 .hist-t { font-size: 17px; text-transform: capitalize; }
 .hist-pill { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; }
 .hist-pill.green { background: #DCFCE7; color: #15803D; } .hist-pill.orange { background: #FFEDD5; color: #C2410C; } .hist-pill.red { background: #FEE2E2; color: #B91C1C; }
+.sheet .hero, .sheet .alert, .sheet .card { flex-shrink: 0; }

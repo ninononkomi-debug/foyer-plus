@@ -7,6 +7,7 @@ import {
   nextNumero, clienteName, clienteStats, caisses, marketMonth, migrateOldSales,
 } from '../lib/market.js';
 import { invoiceCanvas, statementCanvas, shareCanvas } from '../lib/docImage.js';
+import { CorrigerSoldeFields } from './FoyerV2.jsx';
 import { ScreenHead, Fab, Sheet, Field, MoneyInput, Segmented, Empty, Confirm, useToast, MonthNav, Progress } from '../components/ui.jsx';
 
 const STC = { paid: 'paid', part: 'part', unpaid: 'unpaid' };
@@ -559,7 +560,7 @@ function Caisses({ open }) {
             <span className="pc">{prm.parts[p.k]} %</span>
             <small>Enveloppe {p.short}</small>
             <b className={cs[p.k].solde < 0 ? 'neg' : ''}>{money(cs[p.k].solde)}</b>
-            <small>{cs[p.k].out ? `mis ${money(cs[p.k].in)} · utilisé ${money(cs[p.k].out)}` : `à mettre : ${money(cs[p.k].aFaire)}`}</small>
+            <small>{cs[p.k].bloque ? `dont ${money(cs[p.k].bloque)} bloqué · dispo ${money(cs[p.k].solde - cs[p.k].bloque)}` : cs[p.k].out || cs[p.k].adj ? `mis ${money(cs[p.k].in)} · utilisé ${money(cs[p.k].out)}` : `à mettre : ${money(cs[p.k].aFaire)}`}</small>
           </button>
         ))}
       </div>
@@ -614,6 +615,16 @@ function PartSheet({ part, onClose }) {
   const cs = caisses(s);
   const [d, setD] = useState({ montant: '', motif: '', date: today() });
   const [del, setDel] = useState(null);
+  const [corr, setCorr] = useState(false);
+  const [reel, setReel] = useState(cs[part].solde);
+  const [bl, setBl] = useState(cs[part].bloque || '');
+  const corriger = () => {
+    const delta = cs[part].solde - num(reel); // > 0 : il y a moins que calculé
+    if (delta) s.save('om_mouvement', { part, montant: delta, motif: 'Correction du solde', ajust: true, avant: cs[part].solde, reel: num(reel), date: today() }, { shared: false });
+    const prm = marketParam(s);
+    saveMarketParam(s, { bloque: { ...(prm.raw.bloque || {}), [part]: num(bl) } });
+    toast('Enveloppe corrigée ✓'); setCorr(false);
+  };
   const hist = s.list('om_mouvement').filter((m) => m.data.part === part).sort((a, b) => b.data.date.localeCompare(a.data.date));
   const entrees = [];
   for (const f of s.list('facture')) for (const p of repartFacture(s, f)) if (p.k === part && p.fait) entrees.push({ f, p });
@@ -629,8 +640,16 @@ function PartSheet({ part, onClose }) {
     <Sheet title={`Enveloppe ${info.label}`} onClose={onClose}>
       <div className="hero small" style={{ background: info.color }}>
         <p>Dans l'enveloppe</p><h2>{money(cs[part].solde)}</h2>
-        <small>Mis de côté {money(cs[part].in)} · utilisé {money(cs[part].out)} · encore à mettre {money(cs[part].aFaire)}</small>
+        {cs[part].bloque > 0 && <small>dont {money(cs[part].bloque)} bloqué · <b>disponible {money(cs[part].solde - cs[part].bloque)}</b></small>}
+        <small>Mis de côté {money(cs[part].in)} · utilisé {money(cs[part].out)}{cs[part].adj ? ` · corrections ${cs[part].adj > 0 ? '+' : ''}${money(cs[part].adj)}` : ''} · encore à mettre {money(cs[part].aFaire)}</small>
       </div>
+      {corr ? (
+        <section className="card">
+          <h3 className="card-t">Corriger le montant</h3>
+          <CorrigerSoldeFields solde={cs[part].solde} reel={reel} setReel={setReel} bl={bl} setBl={setBl} />
+          <div className="row gap"><button className="btn ghost grow" onClick={() => setCorr(false)}>Annuler</button><button className="btn primary grow" onClick={corriger}>Enregistrer</button></div>
+        </section>
+      ) : <button className="btn ghost full" onClick={() => { setReel(cs[part].solde); setBl(cs[part].bloque || ''); setCorr(true); }}>✎ Corriger le montant (ce qu'il y a vraiment)</button>}
       <p className="muted small">{info.help}</p>
       <section className="card">
         <h3 className="card-t">Je prends de l'argent dans cette enveloppe</h3>
@@ -645,8 +664,8 @@ function PartSheet({ part, onClose }) {
         <div className="card list">
           {hist.map((m) => (
             <div className="item" key={m.id}>
-              <div className="grow item-main"><b>{m.data.motif}</b><small>{dateFr(m.data.date)} · sortie</small></div>
-              <b className="neg">- {money(m.data.montant)}</b>
+              <div className="grow item-main"><b>{m.data.motif}</b><small>{dateFr(m.data.date)} · {m.data.ajust ? `${money(m.data.avant)} → ${money(m.data.reel)}` : 'sortie'}</small></div>
+              <b className={m.data.montant < 0 ? 'pos' : 'neg'}>{m.data.montant < 0 ? `+ ${money(-m.data.montant)}` : `- ${money(m.data.montant)}`}</b>
               <button className="icon-btn" onClick={() => setDel(m)} aria-label="Supprimer"><Trash2 size={16} /></button>
             </div>
           ))}

@@ -960,7 +960,10 @@ export function enveloppesFoyer(s) {
   for (const l of s.list('loyer_mois')) for (const ln of l.data.lignes || []) {
     if (ln.fait && ln.env && tot[ln.env] !== undefined) { tot[ln.env] += num(ln.montant); detail[ln.env].loyer += num(ln.montant); }
   }
-  return { tot, detail, depart };
+  // corrections faites à la main (« il y a vraiment X dans l'enveloppe »)
+  for (const a of d.ajust || []) if (tot[a.env] !== undefined) tot[a.env] += num(a.delta);
+  const bloque = Object.fromEntries(EP_PARTS.map((p) => [p.k, num((d.bloque || {})[p.k])]));
+  return { tot, detail, depart, bloque };
 }
 
 function EpargneFoyer({ mk, isOrly }) {
@@ -1272,6 +1275,7 @@ function Enveloppes({ mk, isOrly }) {
   const toast = useToast();
   const [fixOpen, setFixOpen] = useState(false);
   const [imp, setImp] = useState(null);
+  const [corr, setCorr] = useState(null);
   const rec = s.list('epargne_foyer')[0];
   const d = rec?.data || { mois: {} };
   const fixes = { ...FIX_DEF, ...(d.fixes || {}) };
@@ -1287,10 +1291,11 @@ function Enveloppes({ mk, isOrly }) {
     mois[mk] = x;
     save({ ...d, fixes, depart: env.depart, mois });
   };
-  const om = isOrly ? caisses(s).epargne.solde : null;
+  const omC = isOrly ? caisses(s).epargne : null;
+  const om = omC ? omC.solde : null;
   return (
     <>
-      <p className="muted small">Chaque mois, on met un montant fixe dans chaque enveloppe : cochez quand c'est fait. Un imprévu se prend dans une enveloppe.</p>
+      <p className="muted small">Cochez quand l'argent du mois est mis dans l'enveloppe. Si le montant affiché n'est pas ce qu'il y a vraiment, touchez-le pour le corriger.</p>
       <div className="card list">
         {EP_PARTS.map((p) => {
           const done = m[p.k]?.fait;
@@ -1303,7 +1308,11 @@ function Enveloppes({ mk, isOrly }) {
                 <b>{p.label}</b>
                 <small>{done ? `+ ${money(montant)} mis ce mois ✓` : `à mettre : ${money(montant)}`}</small>
               </div>
-              <div className="right"><small className="muted">dans l'enveloppe</small><b style={{ color: solde < 0 ? '#DC2626' : solde === 0 ? '#D97706' : '#15803D' }}>{money(solde)}</b></div>
+              <button className="right" onClick={() => setCorr(p.k)}>
+                <small className="muted">dans l'enveloppe ✎</small>
+                <b style={{ color: solde < 0 ? '#DC2626' : solde === 0 ? '#D97706' : '#15803D' }}>{money(solde)}</b>
+                {env.bloque[p.k] > 0 && <small className="muted">dont {money(env.bloque[p.k])} bloqué · dispo {money(solde - env.bloque[p.k])}</small>}
+              </button>
             </div>
           );
         })}
@@ -1320,10 +1329,40 @@ function Enveloppes({ mk, isOrly }) {
           ))}
         </div>
       )}
-      {om !== null && <p className="muted small">À part : épargne OrlyMarket {money(om)}.</p>}
+      {om !== null && <p className="muted small">À part : épargne OrlyMarket {money(om)}{omC.bloque ? ` (dont ${money(omC.bloque)} bloqué · disponible ${money(om - omC.bloque)})` : ''}. À corriger dans OrlyMarket › Enveloppes › Épargne.</p>}
       <button className="btn ghost full" onClick={() => setFixOpen(true)}>Modifier les montants des enveloppes</button>
       {fixOpen && <FixSheet fixes={fixes} depart={env.depart} base={Math.max(0, b.revenus - b.charges)} onClose={() => setFixOpen(false)} onSave={(f, dep) => { save({ ...d, fixes: f, depart: dep, mois: d.mois || {} }); toast('Enregistré ✓'); setFixOpen(false); }} />}
       {imp && <ImprevuSheet mk={mk} rec={imp.id ? imp : null} onClose={() => setImp(null)} />}
+      {corr && <CorrigerEnvSheet k={corr} solde={env.tot[corr]} bloque={env.bloque[corr]} onClose={() => setCorr(null)}
+        onSave={(reel, bl) => {
+          const delta = num(reel) - env.tot[corr];
+          const ajust = [...(d.ajust || [])];
+          if (delta) ajust.push({ id: uid(), env: corr, delta, avant: env.tot[corr], reel: num(reel), date: today() });
+          save({ ...d, fixes, depart: env.depart, mois: d.mois || {}, ajust, bloque: { ...(d.bloque || {}), [corr]: num(bl) } });
+          toast('Enveloppe corrigée ✓'); setCorr(null);
+        }} />}
     </>
+  );
+}
+
+// « Il y a vraiment X dans l'enveloppe » : l'application se recale sur ce montant
+export function CorrigerSoldeFields({ solde, reel, setReel, bl, setBl }) {
+  return (
+    <>
+      <p className="muted small">L'application calcule <b>{money(solde)}</b>. Indiquez ce qu'il y a vraiment : elle se recale dessus (la correction reste notée).</p>
+      <Field label="Il y a vraiment"><MoneyInput value={reel} onChange={setReel} autoFocus /></Field>
+      <Field label="Dont bloqué (montant qu'on ne peut pas retirer)" help="Ex. le minimum à laisser sur le compte. Il reste compté dans l'enveloppe mais n'est pas disponible."><MoneyInput value={bl} onChange={setBl} /></Field>
+      <div className="alert info">Disponible : <b>{money(num(reel) - num(bl))}</b>{num(reel) !== solde ? ` · correction de ${num(reel) - solde > 0 ? '+' : ''}${money(num(reel) - solde)}` : ''}</div>
+    </>
+  );
+}
+function CorrigerEnvSheet({ k, solde, bloque, onClose, onSave }) {
+  const [reel, setReel] = useState(solde);
+  const [bl, setBl] = useState(bloque || '');
+  return (
+    <Sheet title={`Corriger : ${EP_PARTS.find((p) => p.k === k).label}`} onClose={onClose}
+      footer={<button className="btn primary full" onClick={() => onSave(reel, bl)}>Enregistrer</button>}>
+      <CorrigerSoldeFields solde={solde} reel={reel} setReel={setReel} bl={bl} setBl={setBl} />
+    </Sheet>
   );
 }

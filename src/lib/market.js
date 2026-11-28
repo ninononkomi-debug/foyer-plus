@@ -134,8 +134,10 @@ export function caisses(s) {
       if (p.fait) res[p.k].in += p.montant; else res[p.k].aFaire += p.montant;
     }
   }
-  for (const m of s.list('om_mouvement')) if (res[m.data.part]) res[m.data.part].out += num(m.data.montant);
-  for (const k of Object.keys(res)) res[k].solde = res[k].in - res[k].out;
+  for (const k of Object.keys(res)) res[k].adj = 0;
+  for (const m of s.list('om_mouvement')) if (res[m.data.part]) { if (m.data.ajust) res[m.data.part].adj -= num(m.data.montant); else res[m.data.part].out += num(m.data.montant); }
+  const bl = marketParam(s).raw.bloque || {};
+  for (const k of Object.keys(res)) { res[k].solde = res[k].in - res[k].out + res[k].adj; res[k].bloque = num(bl[k]); }
   return res;
 }
 
