@@ -14,6 +14,16 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.content.SharedPreferences;
+import android.os.PowerManager;
+
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+
+import java.util.concurrent.TimeUnit;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -100,5 +110,59 @@ public class ApkInstallerPlugin extends Plugin {
                 if (con != null) con.disconnect();
             }
         }).start();
+    }
+
+    // ---------- Nouveautés du conjoint, application fermée ----------
+    @PluginMethod
+    public void bgConfig(PluginCall call) {
+        SharedPreferences.Editor e = getContext().getSharedPreferences(BgSyncWorker.PREF, Context.MODE_PRIVATE).edit();
+        e.putString("url", call.getString("url"));
+        e.putString("anon", call.getString("anon"));
+        e.putString("secret", call.getString("secret"));
+        String since = call.getString("since");
+        if (since != null && !since.isEmpty()) e.putString("since", since);
+        e.apply();
+        Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        PeriodicWorkRequest w = new PeriodicWorkRequest.Builder(BgSyncWorker.class, 15, TimeUnit.MINUTES).setConstraints(c).build();
+        WorkManager.getInstance(getContext()).enqueueUniquePeriodicWork("orly-bg", ExistingPeriodicWorkPolicy.KEEP, w);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void bgState(PluginCall call) {
+        SharedPreferences.Editor e = getContext().getSharedPreferences(BgSyncWorker.PREF, Context.MODE_PRIVATE).edit();
+        e.putBoolean("fg", Boolean.TRUE.equals(call.getBoolean("fg", false)));
+        e.putLong("fgAt", System.currentTimeMillis());
+        String since = call.getString("since");
+        if (since != null && !since.isEmpty()) e.putString("since", since);
+        e.apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        boolean ok = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            ok = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        JSObject r = new JSObject();
+        r.put("value", ok);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void askBattery(PluginCall call) {
+        Context ctx = getContext();
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Exception ex) {
+            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        }
+        call.resolve();
     }
 }

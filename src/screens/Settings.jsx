@@ -4,7 +4,8 @@ import { Share } from '@capacitor/share';
 import { useStore } from '../lib/store.js';
 import { supabase, frError } from '../lib/supabase.js';
 import { getPrefs, setPrefs, setPin, biometryAvailable, biometryAuth, isNative } from '../lib/security.js';
-import { refreshNotifications, requestNotifPermission, ensureExactAlarms } from '../lib/notify.js';
+import { refreshNotifications, requestNotifPermission, ensureExactAlarms, testNotif } from '../lib/notify.js';
+import { bgStatus, batteryOk, askBattery } from '../lib/bg.js';
 import UpdateBanner from '../components/UpdateBanner.jsx';
 import avatar from '../assets/orly-avatar.jpg';
 import { exportExcel, exportPdf } from '../lib/export.js';
@@ -244,13 +245,40 @@ function PasswordSheet({ onClose }) {
   );
 }
 
+function BgEtat() {
+  const toast = useToast();
+  const [bat, setBat] = useState(true);
+  const [st, setSt] = useState(bgStatus.state);
+  useEffect(() => {
+    batteryOk().then(setBat);
+    const f = () => { batteryOk().then(setBat); setSt(bgStatus.state); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  return (
+    <section className="card bg-etat">
+      <h3 className="card-t">Application fermée</h3>
+      <div className="kv"><span>Rappels (tâches, abonnements, loyer, fin de mois)</span><b>{bat ? '✅' : '⚠️'}</b></div>
+      <div className="kv"><span>Nouveautés de votre conjoint</span><b>{st === 'ok' ? '✅' : '⚠️'}</b></div>
+      {st === 'ok' && <p className="muted small">Le téléphone vérifie environ toutes les 15 minutes s'il y a du nouveau (avec internet).</p>}
+      {st === 'sql' && <p className="small" style={{ color: '#C2410C' }}>Pas encore activé : il manque une étape côté serveur (Supabase). Votre assistant vous a envoyé le code à coller.</p>}
+      {st === 'err' && <p className="small" style={{ color: '#C2410C' }}>Pas encore activé ({bgStatus.msg || 'pas de connexion'}). Rouvrez l'application avec internet.</p>}
+      {!bat && <>
+        <p className="small" style={{ color: '#C2410C' }}>Le téléphone met Orly en veille et bloque les rappels quand l'application est fermée.</p>
+        <button className="btn primary full" onClick={askBattery}>Ne pas mettre Orly en veille</button>
+      </>}
+      <button className="btn soft full" onClick={async () => { await testNotif(); toast('Fermez l’application : une notification arrive dans 1 minute'); }}>Tester : notification dans 1 minute</button>
+    </section>
+  );
+}
+
 function NotifSheet({ onClose }) {
   const s = useStore();
   const prefs = usePrefs(s.user.id);
   const toast = useToast();
   const setN = (k, v) => { setPrefs(s.user.id, { notif: { ...prefs.notif, [k]: v } }); refreshNotifications(s); };
   const items = [
-    ['taches', 'Tâches de la journée', "À l'heure prévue, et un résumé chaque matin"],
+    ['taches', 'Tâches de la journée', "À l'heure prévue, un résumé le matin, et un rappel à 19 h pour ce qui n'est pas coché"],
     ['abonnements', 'Abonnements', '7 jours avant, 2 jours avant et le jour même'],
     ['loyers', 'Loyer', 'Le 5 et le 10 si le loyer n’est pas noté'],
     ['budget', 'Budget dépassé', 'Quand une catégorie dépasse son plafond'],
@@ -261,7 +289,7 @@ function NotifSheet({ onClose }) {
     <Sheet title="Notifications" onClose={onClose}>
       {!isNative && <div className="alert warn">Les notifications fonctionnent dans l'application Android.</div>}
       {isNative && <button className="btn soft full" onClick={async () => { const ok = await requestNotifPermission(); const ex = ok && await ensureExactAlarms(); toast(ok ? (ex ? 'Notifications autorisées ✓' : 'Activez « Alarmes et rappels » pour Orly, puis revenez') : 'Autorisez les notifications dans les réglages du téléphone', ok ? 'ok' : 'err'); refreshNotifications(s); }}>Autoriser les notifications et alarmes</button>}
-      <p className="muted small">Les rappels sont programmés dans le téléphone : ils arrivent même application fermée et sans internet.</p>
+      {isNative && <BgEtat />}
       {items.map(([k, l, h]) => (
         <label className="toggle-row" key={k}>
           <span>{l}<small>{h}</small></span>

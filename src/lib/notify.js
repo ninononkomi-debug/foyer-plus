@@ -79,6 +79,7 @@ async function doRefresh(store) {
         const r = num(x.data.rappel);
         add(`⏰ ${x.data.titre}`, r ? `Dans ${r >= 60 ? `${r / 60} h` : `${r} min`}, à ${x.data.heure}` : `C'est l'heure (${x.data.heure})`, w, 'taches');
       }
+      if (ts.length) add('Pas encore fait ⏰', `${ts.length} tâche${ts.length > 1 ? 's' : ''} pas encore cochée${ts.length > 1 ? 's' : ''} aujourd'hui : ${ts.slice(0, 3).map((x) => x.data.titre).join(', ')}${ts.length > 3 ? '…' : ''}`, at(d, prefs.eveningHour ?? 19, 0), 'taches');
       if (ts.length) add('Votre journée 📋', `${ts.length} tâche${ts.length > 1 ? 's' : ''} aujourd'hui : ${ts.slice(0, 3).map((x) => x.data.titre).join(', ')}${ts.length > 3 ? '…' : ''}`, at(d, prefs.morningHour ?? 7, 0));
     }
   }
@@ -159,6 +160,13 @@ async function doRefresh(store) {
   if (list.length) await LocalNotifications.schedule({ notifications: list.slice(0, 200) });
 }
 export { num };
+
+// Test : une notification dans 1 minute, pour vérifier qu'elle arrive application fermée
+export async function testNotif() {
+  if (!isNative) return false;
+  await LocalNotifications.schedule({ notifications: [{ id: 4999, title: 'Test Orly ✅', body: 'Les notifications arrivent bien, même application fermée.', schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true }, channelId: 'taches', smallIcon: 'ic_stat_foyer', iconColor: '#7B2FBE' }] });
+  return true;
+}
 
 // Le conjoint a ajouté ou modifié quelque chose : notification immédiate
 const LIB = {
