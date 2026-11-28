@@ -588,6 +588,8 @@ function Loyer({ mk }) {
   const toast = useToast();
   const [cfgOpen, setCfgOpen] = useState(false);
   const [ligne, setLigne] = useState(null);
+  const [ouvert, setOuvert] = useState(true);
+  const [histO, setHistO] = useState({});
   const cfg = s.list('loyer_cfg')[0];
   const c = cfg?.data || { locataire: 'Locataire', montant: 150000, modele: [] };
   const rec = s.list('loyer_mois').find((x) => x.data.mois === mk);
@@ -617,8 +619,12 @@ function Loyer({ mk }) {
         )}
       </section>
       {d?.verse && (
-        <section className="card">
-          <h3 className="card-t">Ce qu'on fait des {money(d.montant)}</h3>
+        <section className="card grp">
+          <button className="grp-h" onClick={() => setOuvert(!ouvert)}>
+            <span>{ouvert ? '▾' : '▸'} Ce qu'on fait des {money(d.montant)}</span>
+            <small>{lignes.filter((l) => l.fait).length}/{lignes.length} faits</small>
+          </button>
+          {ouvert && <>
           <div className="list" style={{ margin: '0 -14px' }}>
             {lignes.map((l) => (
               <div className="task" key={l.id}>
@@ -637,16 +643,26 @@ function Loyer({ mk }) {
             <div className="kv big"><span>Reste à répartir</span><b className={d.montant - reparti < 0 ? 'neg' : ''}>{money(num(d.montant) - reparti)}</b></div>
           </div>
           <button className="link danger-t" onClick={() => s.remove(rec.id)}>Annuler « versé » pour ce mois</button>
+          </>}
         </section>
       )}
       <h3 className="sec-t">Les derniers mois</h3>
       <div className="card list">
-        {hist.map(({ m, r }) => (
-          <div className="item" key={m}>
-            <div className="grow item-main"><b style={{ textTransform: 'capitalize' }}>{monthLabel(m)}</b><small>{r?.data.verse ? `Versé le ${dateFr(r.data.date)}` : 'Pas encore versé'}</small></div>
-            {r?.data.verse ? <span className="st ok">{money(r.data.montant)}</span> : <span className="st late">—</span>}
-          </div>
-        ))}
+        {hist.map(({ m, r }) => {
+          const ls = r?.data.lignes || [];
+          const o = histO[m];
+          return (
+            <div key={m}>
+              <button className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => ls.length && setHistO({ ...histO, [m]: !o })}>
+                <div className="grow item-main"><b style={{ textTransform: 'capitalize' }}>{ls.length ? (o ? '▾ ' : '▸ ') : ''}{monthLabel(m)}</b><small>{r?.data.verse ? `Versé le ${dateFr(r.data.date)}${ls.length ? ` · ${ls.filter((l) => l.fait).length}/${ls.length} faits` : ''}` : 'Pas encore versé'}</small></div>
+                {r?.data.verse ? <span className="st ok">{money(r.data.montant)}</span> : <span className="st late">—</span>}
+              </button>
+              {o && ls.map((l) => (
+                <div className="kv hist-ligne" key={l.id}><span>{l.fait ? '✅' : '⬜'} {l.libelle}{l.env ? ` → ${ENVS.find((e) => e[0] === l.env)?.[1]}` : ''}</span><b>{money(l.montant)}</b></div>
+              ))}
+            </div>
+          );
+        })}
       </div>
       {ligne && <LigneSheet withEnv l={ligne} onClose={() => setLigne(null)} onSave={(x) => { saveLignes(ligne.id ? lignes.map((y) => (y.id === ligne.id ? x : y)) : [...lignes, x]); setLigne(null); }} onDelete={ligne.id ? () => { saveLignes(lignes.filter((y) => y.id !== ligne.id)); setLigne(null); } : null} />}
       {cfgOpen && <LoyerCfg cfg={cfg} onClose={() => setCfgOpen(false)} />}

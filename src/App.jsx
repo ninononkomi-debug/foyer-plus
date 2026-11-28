@@ -18,6 +18,7 @@ import HomeV2 from './screens/HomeV2.jsx';
 import { Journal, Rapports, Notifs, Taches } from './screens/Extras.jsx';
 import { alertes } from './lib/overview.js';
 import Market from './screens/Market.jsx';
+import { resetMarket } from './lib/market.js';
 import Agenda from './screens/Agenda.jsx';
 import FoyerV2, { normaliserFoyer } from './screens/FoyerV2.jsx';
 import Besoins from './screens/Besoins.jsx';
@@ -154,6 +155,7 @@ function Main({ onLogout }) {
   window.__appBack = () => { if (page !== 'home') { setPage('home'); return true; } return false; };
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); }, [page, arg]);
   useEffect(() => { try { if (s.ready) normaliserFoyer(s); } catch (e) { console.warn('normaliser', e); } }, [s.ready, s.lastSyncAt]);
+  useEffect(() => { try { if (s.ready && sections.market) resetMarket(s); } catch (e) { console.warn('reset', e); } }, [s.ready, s.lastSyncAt, sections.market]);
   useEffect(() => {
     if (!isNative || localStorage.getItem('orly:notifAsked')) return;
     localStorage.setItem('orly:notifAsked', '1');

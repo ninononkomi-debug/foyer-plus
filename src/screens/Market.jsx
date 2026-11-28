@@ -545,6 +545,7 @@ function Caisses({ open }) {
   const prm = marketParam(s);
   const cs = caisses(s);
   const [filtre, setFiltre] = useState('afaire');
+  const [ouverts, setOuverts] = useState({});
   const fs = s.list('facture').filter((f) => factTotals(f).benef > 0)
     .map((f) => ({ f, parts: repartFacture(s, f, prm.parts) }))
     .filter((x) => filtre === 'tout' || x.parts.some((p) => !p.fait))
@@ -570,12 +571,16 @@ function Caisses({ open }) {
       </div>
       {fs.length === 0 ? <Empty icon={<Wallet size={34} />} title="Tout est réparti" text="Les bénéfices de vos factures sont tous dans les enveloppes." /> : fs.map(({ f, parts }) => {
         const t = factTotals(f);
+        const nbF = parts.filter((p) => p.fait).length;
+        const isOpen = ouverts[f.id] ?? nbF < parts.length;
         return (
-          <section className="card" key={f.id}>
-            <button className="card-h" style={{ width: '100%', textAlign: 'left' }} onClick={() => open({ k: 'fact', id: f.id })}>
-              <div><b>{clienteName(s, f)}</b><p className="muted small">{f.data.numero} · {dateFr(f.data.date)} · {STATUT_LABEL[t.statut]}</p></div>
-              <div className="right"><small className="muted">Bénéfice</small><b className="pos">{money(t.benef)}</b></div>
+          <section className="card grp" key={f.id}>
+            <button className="grp-h" onClick={() => setOuverts({ ...ouverts, [f.id]: !isOpen })}>
+              <span className="grow" style={{ textAlign: 'left' }}>{isOpen ? '▾' : '▸'} {clienteName(s, f)}<small className="muted" style={{ display: 'block', fontWeight: 600 }}>{f.data.numero} · {dateFr(f.data.date)} · {STATUT_LABEL[t.statut]}</small></span>
+              <span className="right"><small className="muted">{nbF}/{parts.length} mis de côté</small><b className="pos" style={{ display: 'block' }}>{money(t.benef)}</b></span>
             </button>
+            {isOpen && <>
+            <p className="muted small">Payé {money(t.paye)} sur {money(t.total)}{t.reste ? ` · reste ${money(t.reste)}` : ' · soldée'} · bénéfice {money(t.benef)} réparti ainsi :</p>
             <div className="list" style={{ margin: '0 -14px' }}>
               {parts.map((p) => (
                 <button className="task" key={p.k} onClick={() => toggleRepart(s, f, p.k)}>
@@ -585,6 +590,8 @@ function Caisses({ open }) {
                 </button>
               ))}
             </div>
+            <button className="link" onClick={() => open({ k: 'fact', id: f.id })}>Voir la facture</button>
+            </>}
           </section>
         );
       })}

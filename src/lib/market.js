@@ -1,5 +1,6 @@
 // OrlyMarket : factures, clientes, encaissements et répartition du bénéfice
 import { num, today, monthKey, uid } from './format.js';
+import { LOCAL_MODE } from '../config.js';
 
 export const PARTS = [
   { k: 'relance', label: 'Relance du commerce', short: 'Relance', color: '#D3145A', help: 'Nouveaux stocks, publicité, matériel' },
@@ -175,6 +176,22 @@ export function migrateOldSales(s) {
     s.remove(v.id);
   }
   return old.length;
+}
+
+// ---------- Remise à zéro demandée par Orly (28/11/2026) ----------
+// Supprime toutes les factures et sorties d'enveloppes (une copie est gardée dans « om_archive »),
+// garde les clientes et les pourcentages, et repart avec l'épargne réelle : 15 000 F dont 10 000 F bloqués.
+export function resetMarket(s) {
+  if (!LOCAL_MODE && (!s.lastSyncAt || s.syncError)) return 0;
+  const prm = marketParam(s);
+  if (prm.raw.reset1128) return 0;
+  const fs = s.list('facture'), mv = s.list('om_mouvement'), ov = s.list('om_vente');
+  const pack = (l) => l.map((r) => ({ id: r.id, data: r.data }));
+  s.save('om_archive', { date: today(), motif: 'Remise à zéro OrlyMarket', factures: pack(fs), mouvements: pack(mv), ventes: pack(ov) }, { shared: false });
+  for (const r of [...fs, ...mv, ...ov]) s.remove(r.id);
+  s.save('om_mouvement', { part: 'epargne', montant: -15000, motif: 'Solde de départ (nouvelle base)', ajust: true, avant: 0, reel: 15000, date: today() }, { shared: false });
+  saveMarketParam(s, { reset1128: today(), bloque: { ...(prm.raw.bloque || {}), epargne: 10000 } });
+  return fs.length + 1;
 }
 
 // ---------- Emprunts pour passer les commandes ----------
