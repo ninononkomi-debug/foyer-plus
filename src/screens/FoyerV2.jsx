@@ -5,6 +5,7 @@ import { money, num, today, dateFr, monthKey, monthLabel, uid, addMonths } from 
 import { ScreenHead, Sheet, Field, MoneyInput, Segmented, MonthNav, Empty, Confirm, useToast, Progress, Fab } from '../components/ui.jsx';
 import { caisses, empruntStats, factTotals, clienteName } from '../lib/market.js';
 import { foyerRecapCanvas, shareCanvas } from '../lib/docImage.js';
+import Affectation from './Affectation.jsx';
 
 // =====================================================================
 // Données et calculs
@@ -179,7 +180,7 @@ const detteReste = (d) => Math.max(0, num(d.data.montant) - (d.data.remboursemen
 // =====================================================================
 // Écran Foyer
 // =====================================================================
-const SECTIONS = [['budget', 'Ce mois'], ['enveloppes', 'Enveloppes'], ['historique', 'Historique'], ['loyer', 'Loyer'], ['dettes', 'Dettes'], ['tontines', 'Tontines']];
+const SECTIONS = [['budget', 'Ce mois'], ['enveloppes', 'Enveloppes'], ['historique', 'Historique'], ['loyer', 'Loyer'], ['dettes', 'Dettes'], ['repartir', 'Répartir'], ['tontines', 'Tontines']];
 
 export default function FoyerV2({ initial, isOrly }) {
   const s = useStore();
@@ -207,6 +208,7 @@ export default function FoyerV2({ initial, isOrly }) {
       {sec === 'budget' && <Budget mk={month} />}
       {sec === 'loyer' && <Loyer mk={loyerMonth} />}
       {sec === 'dettes' && <Dettes />}
+      {sec === 'repartir' && <Affectation showMarket={isOrly} />}
       {sec === 'tontines' && <Tontines />}
       {sec === 'historique' && <Historique />}
       {sec === 'enveloppes' && <Enveloppes mk={month} isOrly={isOrly} />}
@@ -948,7 +950,7 @@ function TontineDetail({ id, onEdit, onClose }) {
 // 5. Épargne du foyer : montants fixes pris sur le reste des deux salaires
 //    (le loyer du locataire n'entre pas ici : il a déjà sa propre répartition)
 // =====================================================================
-const EP_PARTS = [
+export const EP_PARTS = [
   { k: 'epargne', label: 'Épargne', color: '#0F8A55', help: 'On n’y touche pas' },
   { k: 'loisirs', label: 'Loisirs', color: '#2563A8', help: 'Sorties, vacances, plaisirs' },
   { k: 'divers', label: 'Divers / imprévus', color: '#B7700A', help: 'Imprévus du mois' },

@@ -130,6 +130,10 @@ async function doRefresh(store) {
       add("Échéance aujourd'hui 🤝", txt, at(d.data.echeance));
     }
   }
+  for (const a of store.list('affectation')) {
+    if (a.data.recu !== false || !a.data.date_prevue) continue;
+    add('Argent promis attendu 💰', `« ${a.data.titre} » (${money(a.data.montant)}) était prévu aujourd'hui. Reçu ? Ouvrez Foyer › Répartir.`, at(a.data.date_prevue, 9));
+  }
   if (prefs.notif.abonnements) {
     for (const a of store.list('abonnement')) {
       if (a.data.actif === false) continue;

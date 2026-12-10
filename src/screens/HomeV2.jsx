@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bell, Settings, Crown, Wallet, CalendarClock, Users, PiggyBank, FileText, Mail, House, KeyRound, Handshake,
-  CalendarDays, CalendarCog, ClipboardList, ReceiptText, BarChart3, ListChecks, LogIn, ChevronRight, Star, ArrowUp, ArrowDown, ArrowRight, Eye, EyeOff,
-} from 'lucide-react';
+  CalendarDays, CalendarCog, ClipboardList, ReceiptText, BarChart3, ListChecks, LogIn, ChevronRight, Star, ArrowUp, ArrowDown, ArrowRight, Eye, EyeOff, HandCoins } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { money, today, num } from '../lib/format.js';
 import { tasksOn, lateTasks, isDone } from '../lib/agenda.js';
@@ -20,6 +19,7 @@ export const TILES = [
   { k: 'foyer:budget', label: 'Foyer', I: House, c: '#F28C1B', bg: 'linear-gradient(160deg,#FFF6EA,#FFE7C7)' },
   { k: 'foyer:loyer', label: 'Loyer', I: KeyRound, c: '#16A34A', bg: 'linear-gradient(160deg,#EEFBF1,#D6F3DE)' },
   { k: 'foyer:dettes', label: 'Dettes', I: Handshake, c: '#7B2FBE', bg: 'linear-gradient(160deg,#F6EEFF,#EBDDFB)' },
+  { k: 'foyer:repartir', label: 'Répartir', I: HandCoins, c: '#0F8A55', bg: 'linear-gradient(160deg,#EEFBF1,#D6F3DE)' },
   { k: 'foyer:tontines', label: 'Tontines', I: Users, c: '#16A34A', bg: 'linear-gradient(160deg,#EEFBF1,#D6F3DE)' },
   { k: 'foyer:epargne', label: 'Épargne', I: PiggyBank, c: '#E6337A', bg: 'linear-gradient(160deg,#FFF0F6,#FFDDEB)' },
   { k: 'agenda:jour', label: 'Agenda', I: CalendarDays, c: '#2E5BD8', bg: 'linear-gradient(160deg,#EEF4FF,#DCE8FF)' },

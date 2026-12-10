@@ -3,6 +3,7 @@ import { num, today, monthKey, addMonths, addDays, daysBetween, dateFr, money } 
 import { factTotals, caisses, marketParam, PARTS, clienteName, clienteStats, empruntsOuverts, empruntStats, marketMonth, encaissements } from './market.js';
 import { tasksOn, lateTasks, isDone, aboStatus, aboLabel } from './agenda.js';
 import { budgetMois, bilanMois, tontinesEnCours, enveloppesFoyer, revenusFixes, periodeActuelle, FOYER_START, feu, cibleEpargne, moisSalaire } from '../screens/FoyerV2.jsx';
+import { promessesEnRetard } from '../screens/Affectation.jsx';
 
 const pctEvol = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 
@@ -75,6 +76,7 @@ export function alertes(s, sections) {
     const st = aboStatus(a);
     if (st.level === 'late' || st.level === 'soon') out.push({ lvl: st.level === 'late' ? 'danger' : 'warn', ico: 'abo', title: `${a.data.nom} : ${st.j < 0 ? 'échéance dépassée' : `fin ${aboLabel(st.j)}`}`, text: money(a.data.montant), go: 'agenda:abos' });
   }
+  for (const a of promessesEnRetard(s)) out.push({ lvl: 'warn', ico: 'foyer', title: `Argent promis : ${a.data.titre}`, text: `${money(a.data.montant)} prévu le ${dateFr(a.data.date_prevue)}. Reçu ? Touchez « J'ai reçu l'argent ».`, go: 'foyer:repartir' });
   const b = bilanMois(s, periodeActuelle());
   if (b.lvl === 'red') out.push({ lvl: 'danger', ico: 'foyer', title: 'Foyer au rouge ce mois', text: `Les charges dépassent l'argent reçu de ${money(b.charges - b.revenus)}`, go: 'foyer' });
   if (day >= 10 && b.recuAuMoinsUn && b.nb - b.faites > 0) out.push({ lvl: 'warn', ico: 'foyer', title: `${b.nb - b.faites} charge${b.nb - b.faites > 1 ? 's' : ''} pas encore réglée${b.nb - b.faites > 1 ? 's' : ''}`, text: money(b.charges - b.montantFait), go: 'foyer' });

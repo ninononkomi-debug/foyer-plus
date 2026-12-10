@@ -671,7 +671,7 @@ function PartSheet({ part, onClose }) {
         <div className="card list">
           {hist.map((m) => (
             <div className="item" key={m.id}>
-              <div className="grow item-main"><b>{m.data.motif}</b><small>{dateFr(m.data.date)} · {m.data.ajust ? `${money(m.data.avant)} → ${money(m.data.reel)}` : 'sortie'}</small></div>
+              <div className="grow item-main"><b>{m.data.motif}</b><small>{dateFr(m.data.date)} · {m.data.apport ? 'apport' : m.data.ajust ? `${money(m.data.avant)} → ${money(m.data.reel)}` : 'sortie'}</small></div>
               <b className={m.data.montant < 0 ? 'pos' : 'neg'}>{m.data.montant < 0 ? `+ ${money(-m.data.montant)}` : `- ${money(m.data.montant)}`}</b>
               <button className="icon-btn" onClick={() => setDel(m)} aria-label="Supprimer"><Trash2 size={16} /></button>
             </div>

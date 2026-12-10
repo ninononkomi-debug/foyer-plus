@@ -613,3 +613,6 @@ body { background: linear-gradient(180deg, #FCEFF7 0%, #F6EAFB 55%, #FBEFF6 100%
 .sheet .hero, .sheet .alert, .sheet .card { flex-shrink: 0; }
 .hist-ligne { padding: 4px 16px 4px 34px; font-size: 13.5px; }
 .grp-h .right { text-align: right; }
+.aff-wait { display: flex; gap: 10px; align-items: flex-start; }
+.aff-card.wait { border-left: 6px solid #F59E0B; }
+.task:disabled { opacity: .6; }
