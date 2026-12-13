@@ -25,7 +25,7 @@ export function recusDe(a) {
 export function affStats(a) {
   const lignes = a.data.lignes || [];
   const affecte = lignes.reduce((x, l) => x + num(l.montant), 0);
-  const fait = lignes.filter((l) => l.fait).reduce((x, l) => x + num(l.montant), 0);
+  const fait = lignes.reduce((x, l) => x + payeLigne(l), 0);
   const nbFait = lignes.filter((l) => l.fait).length;
   const recus = recusDe(a);
   const recu = recus.reduce((x, r) => x + num(r.montant), 0);
@@ -50,45 +50,62 @@ const typeLabel = (s, l) => {
   return 'À donner / à faire';
 };
 
-// Coche (avec la date où c'est fait) ou décoche une ligne, et répercute dans l'application
-export function toggleLigne(s, a, ligneId, date) {
+// Ce qui a déjà été remis sur une ligne (une ligne peut être payée en plusieurs fois)
+export const versementsDe = (l) => (Array.isArray(l.versements) ? l.versements : l.fait ? [{ id: 'v0', date: l.fait_le, montant: num(l.montant), lien: l.lien }] : []);
+export const payeLigne = (l) => versementsDe(l).reduce((x, v) => x + num(v.montant), 0);
+
+// Répercute un montant remis dans l'application (dette, enveloppe) ; renvoie le lien pour pouvoir l'annuler
+function appliquer(s, a, l, montant, date) {
+  const motif = `Répartition : ${a.data.titre}`;
+  const lien = uid();
+  if (l.type === 'dette' && l.dette) {
+    const d = s.getRec(l.dette);
+    if (d) { s.save('dette', { ...d.data, remboursements: [...(d.data.remboursements || []), { id: lien, date, montant, note: motif }] }, { id: d.id }); return lien; }
+  }
+  if (l.type === 'env_foyer' && l.env) {
+    const ep = s.list('epargne_foyer')[0];
+    const d = ep?.data || { mois: {} };
+    s.save('epargne_foyer', { ...d, ajust: [...(d.ajust || []), { id: lien, env: l.env, delta: montant, date, motif }] }, { id: ep?.id, shared: ep ? undefined : true });
+    return lien;
+  }
+  if (l.type === 'env_om' && l.part) return s.save('om_mouvement', { part: l.part, montant: -montant, ajust: true, apport: true, motif: `Apport · ${a.data.titre}`, date }, { shared: false }).id;
+  return null;
+}
+function retirer(s, l, lien) {
+  if (!lien) return;
+  if (l.type === 'dette' && l.dette) {
+    const d = s.getRec(l.dette);
+    if (d) s.save('dette', { ...d.data, remboursements: (d.data.remboursements || []).filter((r) => r.id !== lien) }, { id: d.id });
+  }
+  if (l.type === 'env_foyer') {
+    const ep = s.list('epargne_foyer')[0];
+    if (ep) s.save('epargne_foyer', { ...ep.data, ajust: (ep.data.ajust || []).filter((x) => x.id !== lien) }, { id: ep.id });
+  }
+  if ((l.type === 'env_om' || l.type === 'depense') && s.getRec(lien)) s.remove(lien);
+}
+
+// Remet tout ce qui reste (montant vide) ou une partie seulement (avance) sur une ligne
+export function verserLigne(s, a, ligneId, date, montant) {
   const lignes = (a.data.lignes || []).map((l) => ({ ...l }));
   const l = lignes.find((x) => x.id === ligneId);
   if (!l) return;
-  const motif = `Répartition : ${a.data.titre}`;
-  if (!l.fait) {
-    l.fait = true;
-    l.fait_le = date || today();
-    const lien = uid();
-    if (l.type === 'dette' && l.dette) {
-      const d = s.getRec(l.dette);
-      if (d) { s.save('dette', { ...d.data, remboursements: [...(d.data.remboursements || []), { id: lien, date: l.fait_le, montant: num(l.montant), note: motif }] }, { id: d.id }); l.lien = lien; }
-    }
-    if (l.type === 'env_foyer' && l.env) {
-      const ep = s.list('epargne_foyer')[0];
-      const d = ep?.data || { mois: {} };
-      s.save('epargne_foyer', { ...d, ajust: [...(d.ajust || []), { id: lien, env: l.env, delta: num(l.montant), date: l.fait_le, motif }] }, { id: ep?.id, shared: ep ? undefined : true });
-      l.lien = lien;
-    }
-    if (l.type === 'env_om' && l.part) {
-      l.lien = s.save('om_mouvement', { part: l.part, montant: -num(l.montant), ajust: true, apport: true, motif: `Apport · ${a.data.titre}`, date: l.fait_le }, { shared: false }).id;
-    }
-  } else {
-    l.fait = false;
-    l.fait_le = null;
-    if (l.lien) {
-      if (l.type === 'dette' && l.dette) {
-        const d = s.getRec(l.dette);
-        if (d) s.save('dette', { ...d.data, remboursements: (d.data.remboursements || []).filter((r) => r.id !== l.lien) }, { id: d.id });
-      }
-      if (l.type === 'env_foyer') {
-        const ep = s.list('epargne_foyer')[0];
-        if (ep) s.save('epargne_foyer', { ...ep.data, ajust: (ep.data.ajust || []).filter((x) => x.id !== l.lien) }, { id: ep.id });
-      }
-      if ((l.type === 'env_om' || l.type === 'depense') && s.getRec(l.lien)) s.remove(l.lien);
-    }
-    l.lien = null;
-  }
+  const d = date || today();
+  const reste = Math.max(0, num(l.montant) - payeLigne(l));
+  const m = Math.min(montant ? num(montant) : reste, reste);
+  if (m <= 0) return;
+  l.versements = [...versementsDe(l), { id: uid(), date: d, montant: m, lien: appliquer(s, a, l, m, d) }];
+  l.lien = null;
+  if (payeLigne(l) >= num(l.montant)) { l.fait = true; l.fait_le = d; }
+  s.save('affectation', { ...a.data, lignes }, { id: a.id });
+}
+
+// Annule tout ce qui a été remis sur une ligne (et ce qui avait été ajouté aux dettes / enveloppes)
+export function annulerLigne(s, a, ligneId) {
+  const lignes = (a.data.lignes || []).map((l) => ({ ...l }));
+  const l = lignes.find((x) => x.id === ligneId);
+  if (!l) return;
+  for (const v of versementsDe(l)) retirer(s, l, v.lien);
+  l.versements = []; l.fait = false; l.fait_le = null; l.lien = null;
   s.save('affectation', { ...a.data, lignes }, { id: a.id });
 }
 
@@ -192,7 +209,8 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
           {aFaire.map((l) => (
             <button className="task" key={l.id} disabled={st.enAttente} onClick={() => setConf(l)}>
               <span className="check">{st.enAttente && <Clock size={14} />}</span>
-              <div className="grow item-main"><b>{l.libelle}</b><small>{typeLabel(s, l)}</small></div>
+              <div className="grow item-main"><b>{l.libelle}</b><small>{typeLabel(s, l)}</small>
+                {payeLigne(l) > 0 && <small className="warn-t">Avance {money(payeLigne(l))} · reste {money(num(l.montant) - payeLigne(l))}</small>}</div>
               <b>{money(l.montant)}</b>
             </button>
           ))}
@@ -215,8 +233,10 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
         </section>
       )}
       <p className="muted small">Une ligne cochée passe dans « Déjà fait ». Une dette cochée est déduite dans Dettes ; une enveloppe cochée reçoit le montant.</p>
-      {conf && <ConfirmLigne l={conf} s={s} dispo={st.dispo} onClose={() => setConf(null)} onYes={(date) => { toggleLigne(s, a, conf.id, date); setConf(null); toast('Fait ✓'); }} />}
-      {defaire && <Confirm text={`Annuler « ${defaire.libelle} » ? Ce qui avait été ajouté (dette, enveloppe) sera retiré.`} yes="Annuler la coche" onNo={() => setDefaire(null)} onYes={() => { toggleLigne(s, a, defaire.id); setDefaire(null); }} />}
+      {conf && <ConfirmLigne l={conf} s={s} dispo={st.dispo} onClose={() => setConf(null)}
+        onYes={(date, m) => { const reste = num(conf.montant) - payeLigne(conf); verserLigne(s, a, conf.id, date, m); setConf(null); toast(!m || num(m) >= reste ? 'Fait ✓' : `Avance de ${money(m)} notée ✓ Reste ${money(reste - num(m))}`); }}
+        onAnnuler={() => { annulerLigne(s, a, conf.id); setConf(null); toast('Avances annulées'); }} />}
+      {defaire && <Confirm text={`Annuler « ${defaire.libelle} » ? Ce qui avait été ajouté (dette, enveloppe) sera retiré.`} yes="Annuler la coche" onNo={() => setDefaire(null)} onYes={() => { annulerLigne(s, a, defaire.id); setDefaire(null); }} />}
       {recu && <RecuSheet reste={st.aRecevoir} prevue={a.data.date_prevue} onClose={() => setRecu(false)} onYes={(r, prevue) => {
         const recus = [...st.recus, r];
         const tout = recus.reduce((x, y) => x + num(y.montant), 0) >= num(a.data.montant);
@@ -233,16 +253,33 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
   );
 }
 
-function ConfirmLigne({ l, s, dispo, onClose, onYes }) {
+function ConfirmLigne({ l, s, dispo, onClose, onYes, onAnnuler }) {
   const [date, setDate] = useState(today());
-  const q = l.type === 'dette' ? `Avez-vous bien remis ${money(l.montant)} ?` : l.type === 'env_foyer' || l.type === 'env_om' ? `Avez-vous bien mis ${money(l.montant)} de côté ?` : `Est-ce bien fait (${money(l.montant)}) ?`;
+  const [mode, setMode] = useState('tout');
+  const [m, setM] = useState('');
+  const deja = payeLigne(l);
+  const reste = num(l.montant) - deja;
+  const vs = versementsDe(l);
+  const montant = mode === 'tout' ? reste : num(m);
+  const ok = montant > 0 && montant <= reste;
+  const verbe = l.type === 'env_foyer' || l.type === 'env_om' ? 'mis de côté' : 'remis';
   return (
-    <Sheet title="Confirmer" onClose={onClose} footer={<div className="row gap"><button className="btn ghost grow" onClick={onClose}>Pas encore</button><button className="btn primary grow" onClick={() => onYes(date)}>Oui, c'est fait</button></div>}>
-      <p><b>{l.libelle}</b></p>
+    <Sheet title="Confirmer" onClose={onClose} footer={<div className="row gap"><button className="btn ghost grow" onClick={onClose}>Pas encore</button><button className="btn primary grow" disabled={!ok} onClick={() => onYes(date, mode === 'tout' ? null : num(m))}>{mode === 'tout' ? "Oui, c'est fait" : "Noter l'avance"}</button></div>}>
+      <p><b>{l.libelle}</b> · {money(l.montant)}</p>
       <p className="muted small">{typeLabel(s, l)}</p>
-      <p>{q}</p>
-      {num(l.montant) > dispo && <div className="alert warn">Attention : il ne reste que {money(Math.max(0, dispo))} de l'argent déjà reçu.</div>}
+      {deja > 0 && (
+        <div className="alert info">Déjà {verbe} : {vs.map((v) => `${money(v.montant)} le ${dateFr(v.date)}`).join(' · ')}. Reste <b>{money(reste)}</b>.</div>
+      )}
+      <p>Qu'avez-vous {verbe} ?</p>
+      <div className="chips">
+        <button type="button" className={`chip ${mode === 'tout' ? 'on' : ''}`} onClick={() => setMode('tout')}>Tout {deja > 0 ? 'le reste ' : ''}({money(reste)})</button>
+        <button type="button" className={`chip ${mode === 'partie' ? 'on' : ''}`} onClick={() => setMode('partie')}>Une partie (avance)</button>
+      </div>
+      {mode === 'partie' && <Field label="Montant de l'avance"><MoneyInput value={m} onChange={setM} autoFocus /></Field>}
+      {mode === 'partie' && num(m) > 0 && <div className={`alert ${num(m) > reste ? 'danger' : 'info'}`}>{num(m) > reste ? `C'est plus que le reste (${money(reste)}).` : <>Après cette avance, il restera <b>{money(reste - num(m))}</b> à {l.type === 'env_foyer' || l.type === 'env_om' ? 'mettre de côté' : 'remettre'}.</>}</div>}
+      {montant > dispo && <div className="alert warn">Attention : il ne reste que {money(Math.max(0, dispo))} de l'argent déjà reçu.</div>}
       <Field label="Fait le"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      {deja > 0 && <button className="link danger-t" onClick={onAnnuler}>Annuler les avances déjà notées</button>}
     </Sheet>
   );
 }
