@@ -15,8 +15,8 @@ const STC = { paid: 'paid', part: 'part', unpaid: 'unpaid' };
 export default function Market({ go, month, setMonth, initial }) {
   const s = useStore();
   const toast = useToast();
-  const [tab, setTab] = useState(initial || 'factures');
-  const [sheet, setSheet] = useState(null);
+  const [tab, setTab] = useState(initial === 'nouvelle' ? 'factures' : (initial || 'factures'));
+  const [sheet, setSheet] = useState(initial === 'nouvelle' ? { k: 'factForm' } : null);
   const prm = marketParam(s);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Market({ go, month, setMonth, initial }) {
 
   return (
     <div className="screen">
-      <ScreenHead title="OrlyMarket" sub="Privé · visible par vous seule"
+      <ScreenHead title="Boutique" sub={`OrlyMarket · ${monthLabel(month)} · visible par vous seule`}
         right={<button className="icon-btn" onClick={() => setSheet({ k: 'boutique' })} aria-label="Informations de la boutique"><Settings2 size={21} /></button>} />
       <Segmented value={tab} onChange={setTab} options={[['factures', 'Factures'], ['clientes', 'Clientes'], ['caisses', 'Enveloppes']]} />
       {tab === 'factures' && <Factures month={month} setMonth={setMonth} open={setSheet} />}
@@ -67,7 +67,7 @@ function Factures({ month, setMonth, open }) {
       {filtre === 'mois' && <MonthNav value={month} onChange={setMonth} />}
       <div className="kpis">
         <div className="kpi accent"><small>Ventes de {monthLabel(month).split(' ')[0]}</small><b>{money(m.ca)}</b><span className="trend">{m.nb} facture{m.nb > 1 ? 's' : ''}</span></div>
-        <div className="kpi"><small>Bénéfice du mois</small><b className="pos">{money(m.benef)}</b><span className="trend">Encaissé : {money(m.encaisse)}</span></div>
+        <div className="kpi"><small>Bénéfice du mois</small><b className="pos">{money(m.benef)}</b><span className="trend">marge {m.ca ? Math.round((m.benef / m.ca) * 100) : 0} % · encaissé {money(m.encaisse)}</span></div>
         <div className="kpi"><small>Reste à encaisser</small><b className={resteTot ? 'neg' : ''}>{money(resteTot)}</b><span className="trend">toutes factures</span></div>
         <div className="kpi"><small>Articles pas encore livrés</small><b>{all.filter((x) => x.t.livraison !== 'livre').length}</b><span className="trend">facture(s)</span></div>
       </div>

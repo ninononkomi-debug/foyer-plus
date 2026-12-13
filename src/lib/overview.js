@@ -149,3 +149,43 @@ export function serieFoyer(s, n = 6) {
     return { m, revenus: b.revenus, charges: b.montantFait, mis };
   });
 }
+
+// ---------- Vue « financier » ----------
+// Valeur nette = ce qui est de côté + ce qu'on me doit − ce que je dois
+export function valeurNette(s, isOrly) {
+  const env = enveloppesFoyer(s);
+  const foyer = Object.values(env.tot).reduce((x, v) => x + Math.max(0, num(v)), 0);
+  const boutique = isOrly ? Math.max(0, num(caisses(s).epargne.solde)) : 0;
+  const reste = (d) => Math.max(0, num(d.data.montant) - (d.data.remboursements || []).reduce((x, r) => x + num(r.montant), 0));
+  const dettes = s.list('dette');
+  const du = dettes.filter((d) => d.data.type === 'creance').reduce((x, d) => x + reste(d), 0);
+  const doit = dettes.filter((d) => (d.data.type || 'dette') === 'dette').reduce((x, d) => x + reste(d), 0);
+  const cote = foyer + boutique;
+  return { foyer, boutique, cote, du, doit, net: cote + du - doit };
+}
+
+// Indicateurs de santé du budget (en % des salaires reçus)
+export function indicateurs(s, mk) {
+  const b = bilanMois(s, mk);
+  const R = b.revenus;
+  const credits = revenusFixes(s).reduce((x, r) => x + (r.data.charges || []).filter((c) => /cr[ée]dit|pr[êe]t/i.test(c.nom || '')).reduce((y, c) => y + num(c.montant), 0), 0);
+  const ep = s.list('epargne_foyer')[0]?.data || {};
+  const objectif = num(ep.objectif_taux) || 10;
+  const pct = (v) => (R > 0 ? Math.round((v / R) * 100) : null);
+  return { b, charges: pct(b.charges), epargne: pct(b.E), credits: pct(credits), objectif };
+}
+
+// Ce qui arrive dans les 7 prochains jours : tâches et abonnements
+export function semaine(s) {
+  const t0 = today();
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(t0, i);
+    for (const t of tasksOn(s, d)) if (!isDone(t, d)) out.push({ d, lib: t.data.titre, sub: t.data.heure || 'tâche', go: 'taches' });
+  }
+  for (const a of s.list('abonnement')) {
+    const st = aboStatus(a);
+    if (st.j !== null && st.j >= 0 && st.j <= 7) out.push({ d: addDays(t0, st.j), lib: `${a.data.nom} se renouvelle`, v: num(a.data.montant), go: 'agenda:abos' });
+  }
+  return out.sort((x, y) => x.d.localeCompare(y.d)).slice(0, 6);
+}

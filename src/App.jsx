@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { House as Home2, BarChart3, Bell, User, ChevronLeft } from 'lucide-react';
+import { House as Home2, BarChart3, Wallet, ShoppingBag, CalendarDays, Plus, ChevronLeft } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { supabase } from './lib/supabase.js';
 import { store, useStore } from './lib/store.js';
@@ -14,7 +14,8 @@ import Dashboard from './screens/Dashboard.jsx';
 import Operations, { OperationForm } from './screens/Operations.jsx';
 import { Budget, Epargne, Tontines, Patrimoine, Dettes, Portefeuilles } from './screens/Modules.jsx';
 import { Locataires } from './screens/Business.jsx';
-import HomeV2 from './screens/HomeV2.jsx';
+import HomeV3 from './screens/HomeV3.jsx';
+import NoterSheet from './screens/Noter.jsx';
 import { Journal, Rapports, Notifs, Taches } from './screens/Extras.jsx';
 import { alertes } from './lib/overview.js';
 import Market from './screens/Market.jsx';
@@ -144,13 +145,17 @@ function Main({ onLogout }) {
   const [form, setForm] = useState(null);
   const scrollRef = useRef();
 
-  const PAGES = { home: 1, market: 1, foyer: 1, agenda: 1, besoins: 1, journal: 1, rapports: 1, notifs: 1, profil: 1, taches: 1, settings: 1 };
+  const [noter, setNoter] = useState(false);
+  const PAGES = { home: 1, market: 1, foyer: 1, argent: 1, agenda: 1, besoins: 1, journal: 1, rapports: 1, notifs: 1, profil: 1, taches: 1, settings: 1 };
+  const ARGENT = { enveloppes: 1, epargne: 1, imprevus: 1, dettes: 1, tontines: 1, repartir: 1 };
   const go = (k) => {
     let [base, a] = String(k).split(':');
     if (base === 'settings') base = 'profil';
     if (base === 'abonnements') { base = 'agenda'; a = 'abos'; }
     if (!PAGES[base]) { const map = { dettes: 'dettes', tontines: 'tontines', locataires: 'loyer', epargne: 'epargne' }; a = map[base] || 'budget'; base = 'foyer'; }
     if (base === 'market' && !sections.market) base = 'home';
+    if (base === 'foyer' && ARGENT[a]) base = 'argent';
+    if (base === 'argent' && (a === 'epargne' || a === 'imprevus')) a = 'enveloppes';
     setPage(base); setArg(a || null);
     scrollRef.current?.scrollTo(0, 0);
   };
@@ -169,7 +174,8 @@ function Main({ onLogout }) {
   const nbAlert = alertes(s, sections).length;
   let screen;
   if (page === 'market') screen = <Market key={arg || 'f'} go={go} month={month} setMonth={setMonth} initial={arg} />;
-  else if (page === 'foyer') screen = <FoyerV2 key={arg || 'budget'} initial={arg} isOrly={sections.market} />;
+  else if (page === 'foyer') screen = <FoyerV2 key={`b-${arg || 'budget'}`} group="budget" initial={arg} isOrly={sections.market} />;
+  else if (page === 'argent') screen = <FoyerV2 key={`a-${arg || 'enveloppes'}`} group="argent" initial={arg} isOrly={sections.market} />;
   else if (page === 'agenda') screen = <Agenda key={arg || 'jour'} initial={arg} />;
   else if (page === 'besoins') screen = <Besoins />;
   else if (page === 'journal') screen = <Journal sections={sections} onAdd={() => setForm({})} />;
@@ -177,28 +183,28 @@ function Main({ onLogout }) {
   else if (page === 'notifs') screen = <Notifs go={go} sections={sections} />;
   else if (page === 'taches') screen = <Taches go={go} />;
   else if (page === 'profil') screen = <Settings go={go} onLogout={onLogout} sections={sections} setSections={setSections} />;
-  else screen = <HomeV2 go={go} sections={sections} />;
+  else screen = <HomeV3 go={go} sections={sections} />;
 
-  const NAV = [['home', Home2, 'Accueil'], ['rapports', BarChart3, 'Rapports'], ['notifs', Bell, 'Notifications'], ['profil', User, 'Profil']];
+  const NAV = [['home', Home2, 'Accueil'], ['foyer', BarChart3, 'Budget'], ['+'], ['argent', Wallet, 'Mon argent'],
+    sections.market ? ['market', ShoppingBag, 'Boutique'] : ['agenda', CalendarDays, 'Agenda']];
   const isMain = NAV.some((n) => n[0] === page);
   return (
-    <div className="shell2">
-      <div className="waves" aria-hidden="true">
-        <svg className="wave-top" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M180 0 C 260 40, 330 10, 400 60 L400 0 Z" fill="url(#wg1)" /><path d="M210 0 C 280 34, 340 6, 400 44" fill="none" stroke="#E8B04A" strokeWidth="2.5" /><defs><linearGradient id="wg1" x1="0" x2="1"><stop offset="0" stopColor="#B04FE0" /><stop offset="1" stopColor="#6A1FB0" /></linearGradient></defs></svg>
-        <svg className="wave-bottom" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0 120 L0 50 C 80 90, 140 70, 220 120 Z" fill="url(#wg2)" /><path d="M0 64 C 80 100, 150 82, 230 120" fill="none" stroke="#E8B04A" strokeWidth="2.5" /><defs><linearGradient id="wg2" x1="0" x2="1"><stop offset="0" stopColor="#6A1FB0" /><stop offset="1" stopColor="#C04BD8" /></linearGradient></defs></svg>
-      </div>
+    <div className="shell2 shell3">
       <main className="content2" ref={scrollRef}>
         {!isMain && <button className="back-home" onClick={() => go('home')}><ChevronLeft size={18} /> Accueil</button>}
         {screen}
       </main>
-      <nav className="botnav" aria-label="Navigation">
-        {NAV.map(([k, I, l]) => (
-          <button key={k} className={page === k ? 'on' : ''} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined}>
-            <span className="bn-ico"><I size={24} />{k === 'notifs' && nbAlert > 0 && <i className="h2-badge">{nbAlert}</i>}</span>
-            <span>{l}</span>
-          </button>
-        ))}
+      <nav className="botnav nav3" aria-label="Navigation">
+        {NAV.map(([k, I, l]) => (k === '+'
+          ? <button key="+" className="nav-plus" onClick={() => setNoter(true)} aria-label="Noter un mouvement d'argent"><Plus size={30} strokeWidth={2.6} /></button>
+          : (
+            <button key={k} className={page === k ? 'on' : ''} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined}>
+              <span className="bn-ico"><I size={23} /></span>
+              <span>{l}</span>
+            </button>
+          )))}
       </nav>
+      {noter && <NoterSheet go={go} isOrly={!!sections.market} onClose={() => setNoter(false)} />}
       {form && <OperationForm rec={form.rec} onClose={() => setForm(null)} />}
     </div>
   );

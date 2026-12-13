@@ -6,6 +6,8 @@ import { ScreenHead, Sheet, Field, MoneyInput, Segmented, MonthNav, Empty, Confi
 import { caisses, empruntStats, factTotals, clienteName } from '../lib/market.js';
 import { foyerRecapCanvas, shareCanvas } from '../lib/docImage.js';
 import Affectation from './Affectation.jsx';
+import { DepenseGuidee } from './Noter.jsx';
+import { valeurNette, indicateurs } from '../lib/overview.js';
 
 // =====================================================================
 // Données et calculs
@@ -180,11 +182,16 @@ const detteReste = (d) => Math.max(0, num(d.data.montant) - (d.data.remboursemen
 // =====================================================================
 // Écran Foyer
 // =====================================================================
-const SECTIONS = [['budget', 'Ce mois'], ['enveloppes', 'Enveloppes'], ['historique', 'Historique'], ['loyer', 'Loyer'], ['dettes', 'Dettes'], ['repartir', 'Répartir'], ['tontines', 'Tontines']];
+const GROUPS = {
+  budget: { titre: 'Budget', secs: [['budget', 'Ce mois'], ['loyer', 'Loyer'], ['historique', 'Mois précédents']] },
+  argent: { titre: 'Mon argent', secs: [['enveloppes', 'Enveloppes'], ['dettes', 'Dettes'], ['tontines', 'Tontines'], ['repartir', 'À répartir']] },
+};
 
-export default function FoyerV2({ initial, isOrly }) {
+export default function FoyerV2({ initial, isOrly, group = 'budget' }) {
   const s = useStore();
-  const [sec, setSec] = useState(initial === 'epargne' || initial === 'imprevus' ? 'enveloppes' : (initial || 'budget'));
+  const G = GROUPS[group] || GROUPS.budget;
+  const init = initial === 'epargne' || initial === 'imprevus' ? 'enveloppes' : initial;
+  const [sec, setSec] = useState(G.secs.some(([k]) => k === init) ? init : G.secs[0][0]);
   const [month, setMonthRaw] = useState(periodeActuelle());
   const setMonth = (m) => setMonthRaw(m < FOYER_START ? FOYER_START : m);
   const [loyerMonth, setLoyerMonth] = useState(monthKey(today()));
@@ -197,10 +204,11 @@ export default function FoyerV2({ initial, isOrly }) {
   }, [s.ready, s.lastSyncAt]);
   return (
     <div className="screen">
-      <ScreenHead title="Foyer" sub={s.household ? `${s.household.name} · ${s.members.filter((m) => m.household_id === s.householdId).length} membre(s)` : 'Revenus, loyer, dettes, tontines, épargne'} />
+      <ScreenHead title={G.titre} sub={s.household ? `${s.household.name} · ${s.members.filter((m) => m.household_id === s.householdId).length} membre(s)` : undefined} />
       <SyncLine />
-      <div className="section-chips">
-        {SECTIONS.map(([k, l]) => <button key={k} className={`chip ${sec === k ? 'on' : ''}`} onClick={() => setSec(k)}>{l}</button>)}
+      {group === 'argent' && <NetWorth isOrly={isOrly} />}
+      <div className="seg3" role="tablist">
+        {G.secs.map(([k, l]) => <button key={k} role="tab" aria-selected={sec === k} className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{l}</button>)}
       </div>
       {['budget', 'enveloppes'].includes(sec) && <MonthNav value={month} onChange={setMonth} />}
       {['budget', 'enveloppes'].includes(sec) && <p className="periode">Salaires de fin {moisSalaire(month)} → charges de <b>{monthLabel(month)}</b></p>}
@@ -228,17 +236,14 @@ function Budget({ mk }) {
   const [detail, setDetail] = useState(null);
   const [recu, setRecu] = useState(null);
   const [lib, setLib] = useState(null);
+  const [guide, setGuide] = useState(false);
   const rs = revenusFixes(s);
   const b = bilanMois(s, mk);
   return (
     <>
       <Cascade b={b} rs={rs} mk={mk} onRecu={setRecu} onLibre={setLib} />
-      <div className="row gap">
-        <button className="btn primary grow act3" onClick={() => setDep({})}><Plus size={16} /> Dépense</button>
-        <button className="btn soft grow act3" onClick={() => setImp(true)}><Plus size={16} /> Imprévu</button>
-        <button className="btn soft grow act3" onClick={() => setLib({})}><Plus size={16} /> Reste libre</button>
-      </div>
-      <p className="muted small act-help"><b>Dépense</b> : sur une charge · <b>Imprévu</b> : pris dans une enveloppe · <b>Reste libre</b> : avec l'argent qui restait</p>
+      <Indicateurs mk={mk} />
+      <button className="btn primary full" onClick={() => setGuide(true)}><Plus size={18} /> J'ai payé / dépensé</button>
       <h3 className="sec-t">Les charges du mois <small className="muted">· {b.faites}/{b.nb} réglées</small></h3>
       {rs.length === 0 && <Empty icon={<Wallet size={34} />} title="Aucun revenu" text="Ajoutez votre revenu et ses charges." />}
       {rs.map((r) => <ChargesGroup key={r.id} r={r} mk={mk} onEdit={(c) => setEdit({ r, c })} onDetail={(c) => setDetail({ r, c })} onRev={() => setNewRev(r)} />)}
@@ -249,8 +254,61 @@ function Budget({ mk }) {
       {imp && <ImprevuSheet mk={mk} onClose={() => setImp(false)} />}
       {recu && <RecuSheet r={recu} mk={mk} onClose={() => setRecu(null)} />}
       {lib && <LibreSheet mk={mk} rec={lib.id ? lib : null} onClose={() => setLib(null)} />}
+      {guide && <DepenseGuidee onClose={() => setGuide(false)} />}
       {detail && <ChargeDetail mk={mk} r={detail.r} c={detail.c} onClose={() => setDetail(null)} onEdit={() => { setEdit(detail); setDetail(null); }} onDep={() => { setDep({ r: detail.r.id, c: detail.c.id }); setDetail(null); }} />}
     </>
+  );
+}
+
+// Trois repères de financier, en % des salaires reçus
+function Indicateurs({ mk }) {
+  const s = useStore();
+  const [obj, setObj] = useState(false);
+  const x = indicateurs(s, mk);
+  if (x.charges === null) return null;
+  const tile = (titre, v, note, lvl) => <div className={`ind ${lvl}`}><small>{titre}</small><b>{v} %</b><em>{note}</em></div>;
+  return (
+    <>
+      <div className="ind3">
+        {tile('PART DES CHARGES', x.charges, x.charges > 85 ? 'très élevée' : x.charges > 70 ? 'élevée' : 'saine', x.charges > 85 ? 'bad' : x.charges > 70 ? 'warn' : 'ok')}
+        <button className="ind-btn" onClick={() => setObj(true)}>{tile('ÉPARGNE', x.epargne, `objectif ${x.objectif} %`, x.epargne >= x.objectif ? 'ok' : 'warn')}</button>
+        {tile('CRÉDITS', x.credits, x.credits > 33 ? 'au-dessus de 33 %' : 'sous 33 %', x.credits > 40 ? 'bad' : x.credits > 33 ? 'warn' : 'ok')}
+      </div>
+      <p className="muted small ind-help">Part des charges : idéalement sous 70 % des salaires. Crédits : les banques regardent le seuil de 33 %. Touchez « Épargne » pour changer l'objectif.</p>
+      {obj && <ObjectifSheet actuel={x.objectif} onClose={() => setObj(false)} />}
+    </>
+  );
+}
+function ObjectifSheet({ actuel, onClose }) {
+  const s = useStore();
+  const [v, setV] = useState(actuel);
+  const save = () => {
+    const ep = s.list('epargne_foyer')[0];
+    s.save('epargne_foyer', { ...(ep?.data || { mois: {} }), objectif_taux: Math.max(1, Math.min(60, num(v))) }, { id: ep?.id, shared: ep ? undefined : true });
+    onClose();
+  };
+  return (
+    <Sheet title="Objectif d'épargne" onClose={onClose} footer={<button className="btn primary full" onClick={save}>Enregistrer</button>}>
+      <p className="muted small">Quelle part des salaires voulez-vous mettre de côté chaque mois ? Les conseillers recommandent au moins 10 %.</p>
+      <div className="chips">{[5, 10, 15, 20].map((p) => <button key={p} type="button" className={`chip ${num(v) === p ? 'on' : ''}`} onClick={() => setV(p)}>{p} %</button>)}</div>
+      <Field label="Ou un autre pourcentage"><input type="number" inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} /></Field>
+    </Sheet>
+  );
+}
+
+// Valeur nette : ce qui est de côté + ce qu'on me doit − ce que je dois
+function NetWorth({ isOrly }) {
+  const s = useStore();
+  const v = valeurNette(s, isOrly);
+  return (
+    <section className="net3">
+      <div className="net3-top"><small>VALEUR NETTE</small><b>{money(v.net)}</b></div>
+      <div className="net3-g">
+        <div><small>J'ai de côté</small><b className="g">{money(v.cote)}</b></div>
+        <div><small>On me doit</small><b className="b">{money(v.du)}</b></div>
+        <div><small>Je dois</small><b className="r">{money(v.doit)}</b></div>
+      </div>
+    </section>
   );
 }
 
@@ -443,7 +501,7 @@ function RevenuCard({ r, mk, onEdit, onDetail, onDep }) {
   );
 }
 
-function RecuSheet({ r, mk, onClose }) {
+export function RecuSheet({ r, mk, onClose }) {
   const s = useStore();
   const [v, setV] = useState(estRecu(r, mk) ? recuMois(r, mk) : num(r.data.montant));
   return (
@@ -457,14 +515,14 @@ function RecuSheet({ r, mk, onClose }) {
 }
 
 // Justificatif obligatoire : une explication écrite (pas de photo)
-function JustifFields({ d, up }) {
+export function JustifFields({ d, up }) {
   return (
     <Field label="Justificatif (obligatoire)" help="Expliquez par écrit à quoi a servi l'argent. Sans justificatif, la dépense ne peut pas être validée.">
       <textarea rows={2} value={d.justif || ''} onChange={(e) => up('justif', e.target.value)} placeholder="Ex. On a pris 10 000 F pour acheter le carburant à Total Oloumi" />
     </Field>
   );
 }
-const hasJustif = (d) => (d.justif || '').trim().length >= 3;
+export const hasJustif = (d) => (d.justif || '').trim().length >= 3;
 
 function DepenseSheet({ mk, preset, rec, onClose }) {
   const s = useStore();
@@ -956,7 +1014,7 @@ export const EP_PARTS = [
   { k: 'divers', label: 'Divers / imprévus', color: '#B7700A', help: 'Imprévus du mois' },
   { k: 'construction', label: 'Construction', color: '#7C2D12', help: 'Objectif : construire. Un peu chaque mois, même petit.' },
 ];
-const FIX_DEF = { epargne: 20000, loisirs: 10000, divers: 15000, construction: 10000 };
+export const FIX_DEF = { epargne: 20000, loisirs: 10000, divers: 15000, construction: 10000 };
 // ce qu'il y avait déjà dans chaque enveloppe au départ (donné par Orly)
 const DEPART_DEF = { epargne: 25000, loisirs: 0, divers: 0, construction: 0 };
 export const ENVS = [['', 'Aucune'], ['construction', 'Construction'], ['epargne', 'Épargne'], ['loisirs', 'Loisirs'], ['divers', 'Divers / imprévus']];
@@ -1073,7 +1131,7 @@ function FixSheet({ fixes, depart, base, onClose, onSave }) {
 // =====================================================================
 // 6. Imprévus du mois : pris dans les enveloppes (Imprévus, Loisirs…)
 // =====================================================================
-const IMP_ENVS = [['divers', 'Imprévus'], ['loisirs', 'Loisirs'], ['epargne', 'Épargne'], ['construction', 'Construction']];
+export const IMP_ENVS = [['divers', 'Imprévus'], ['loisirs', 'Loisirs'], ['epargne', 'Épargne'], ['construction', 'Construction']];
 function Imprevus({ mk }) {
   const s = useStore();
   const [form, setForm] = useState(null);
@@ -1325,6 +1383,10 @@ function Enveloppes({ mk, isOrly }) {
               <div className="grow item-main">
                 <b>{p.label}</b>
                 <small>{done ? `+ ${money(montant)} mis ce mois ✓` : `à mettre : ${money(montant)}`}</small>
+                {num((d.objectifs || {})[p.k]) > 0 && (() => {
+                  const o = num(d.objectifs[p.k]); const pc = Math.max(0, Math.min(100, Math.round((solde / o) * 100)));
+                  return <span className="obj"><span className="mini-bar"><i style={{ width: `${pc}%`, background: p.color }} /></span><small>objectif {money(o)} · {pc} %{montant > 0 && solde < o ? ` · encore ${Math.ceil((o - solde) / montant)} mois` : ''}</small></span>;
+                })()}
               </div>
               <button className="right" onClick={() => setCorr(p.k)}>
                 <small className="muted">dans l'enveloppe ✎</small>
@@ -1351,12 +1413,12 @@ function Enveloppes({ mk, isOrly }) {
       <button className="btn ghost full" onClick={() => setFixOpen(true)}>Modifier les montants des enveloppes</button>
       {fixOpen && <FixSheet fixes={fixes} depart={env.depart} base={Math.max(0, b.revenus - b.charges)} onClose={() => setFixOpen(false)} onSave={(f, dep) => { save({ ...d, fixes: f, depart: dep, mois: d.mois || {} }); toast('Enregistré ✓'); setFixOpen(false); }} />}
       {imp && <ImprevuSheet mk={mk} rec={imp.id ? imp : null} onClose={() => setImp(null)} />}
-      {corr && <CorrigerEnvSheet k={corr} solde={env.tot[corr]} bloque={env.bloque[corr]} onClose={() => setCorr(null)}
-        onSave={(reel, bl) => {
+      {corr && <CorrigerEnvSheet k={corr} solde={env.tot[corr]} bloque={env.bloque[corr]} objectif={(d.objectifs || {})[corr]} onClose={() => setCorr(null)}
+        onSave={(reel, bl, obj) => {
           const delta = num(reel) - env.tot[corr];
           const ajust = [...(d.ajust || [])];
           if (delta) ajust.push({ id: uid(), env: corr, delta, avant: env.tot[corr], reel: num(reel), date: today() });
-          save({ ...d, fixes, depart: env.depart, mois: d.mois || {}, ajust, bloque: { ...(d.bloque || {}), [corr]: num(bl) } });
+          save({ ...d, fixes, depart: env.depart, mois: d.mois || {}, ajust, bloque: { ...(d.bloque || {}), [corr]: num(bl) }, objectifs: { ...(d.objectifs || {}), [corr]: num(obj) } });
           toast('Enveloppe corrigée ✓'); setCorr(null);
         }} />}
     </>
@@ -1374,13 +1436,15 @@ export function CorrigerSoldeFields({ solde, reel, setReel, bl, setBl }) {
     </>
   );
 }
-function CorrigerEnvSheet({ k, solde, bloque, onClose, onSave }) {
+function CorrigerEnvSheet({ k, solde, bloque, objectif, onClose, onSave }) {
   const [reel, setReel] = useState(solde);
   const [bl, setBl] = useState(bloque || '');
+  const [obj, setObj] = useState(objectif || '');
   return (
-    <Sheet title={`Corriger : ${EP_PARTS.find((p) => p.k === k).label}`} onClose={onClose}
-      footer={<button className="btn primary full" onClick={() => onSave(reel, bl)}>Enregistrer</button>}>
+    <Sheet title={`${EP_PARTS.find((p) => p.k === k).label}`} onClose={onClose}
+      footer={<button className="btn primary full" onClick={() => onSave(reel, bl, obj)}>Enregistrer</button>}>
       <CorrigerSoldeFields solde={solde} reel={reel} setReel={setReel} bl={bl} setBl={setBl} />
+      <Field label="Objectif à atteindre (facultatif)" help="Ex. 2 000 000 F pour la construction. Une barre montre où vous en êtes."><MoneyInput value={obj} onChange={setObj} /></Field>
     </Sheet>
   );
 }
