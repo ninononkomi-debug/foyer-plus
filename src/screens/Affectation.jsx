@@ -15,17 +15,32 @@ import { Sheet, Field, MoneyInput, Empty, Confirm, useToast, Progress, Segmented
 //  - simple     → à donner / à faire (rien d'autre)
 const TYPES = [['simple', 'À donner / à faire'], ['dette', 'Rembourser une dette'], ['env_foyer', 'Enveloppe du foyer'], ['env_om', 'Enveloppe OrlyMarket']];
 
+// L'argent peut arriver en plusieurs fois : liste des sommes reçues
+export function recusDe(a) {
+  if (Array.isArray(a.data.recus)) return a.data.recus;
+  if (a.data.recu === false) return [];
+  return [{ id: 'r0', date: a.data.date_recu || a.data.date, montant: num(a.data.montant) }];
+}
+
 export function affStats(a) {
   const lignes = a.data.lignes || [];
   const affecte = lignes.reduce((x, l) => x + num(l.montant), 0);
   const fait = lignes.filter((l) => l.fait).reduce((x, l) => x + num(l.montant), 0);
   const nbFait = lignes.filter((l) => l.fait).length;
-  const enAttente = a.data.recu === false;
-  return { affecte, fait, aFaire: affecte - fait, libre: num(a.data.montant) - affecte, nb: lignes.length, nbFait, enAttente, fini: !enAttente && lignes.length > 0 && nbFait === lignes.length };
+  const recus = recusDe(a);
+  const recu = recus.reduce((x, r) => x + num(r.montant), 0);
+  const aRecevoir = Math.max(0, num(a.data.montant) - recu);
+  const enAttente = recu === 0;
+  return { affecte, fait, aFaire: affecte - fait, libre: num(a.data.montant) - affecte, nb: lignes.length, nbFait, recus, recu, aRecevoir, dispo: recu - fait, enAttente, partiel: !enAttente && aRecevoir > 0, fini: aRecevoir === 0 && lignes.length > 0 && nbFait === lignes.length };
 }
 
-// Argent promis, pas encore reçu, dont la date prévue est passée
-export const promessesEnRetard = (s) => s.list('affectation').filter((a) => a.data.recu === false && a.data.date_prevue && a.data.date_prevue <= today());
+const etatRecu = (st, a) => (st.enAttente
+  ? `⏳ Promis, pas encore reçu${a.data.date_prevue ? ` · prévu le ${dateFr(a.data.date_prevue)}` : ''}`
+  : st.partiel ? `Reçu ${money(st.recu)} sur ${money(a.data.montant)} · reste ${money(st.aRecevoir)} à recevoir`
+    : `Reçu en totalité${st.recus.length ? ` le ${dateFr(st.recus[st.recus.length - 1].date)}` : ''}`);
+
+// Argent promis (en tout ou en partie) pas encore reçu, dont la date prévue est passée
+export const promessesEnRetard = (s) => s.list('affectation').filter((a) => affStats(a).aRecevoir > 0 && a.data.date_prevue && a.data.date_prevue <= today());
 
 const typeLabel = (s, l) => {
   if (l.type === 'dette') { const d = l.dette ? s.getRec(l.dette) : null; return `Dette · ${d?.data.personne || '—'}${d ? ` (reste ${money(detteReste(d))})` : ''}`; }
@@ -105,7 +120,7 @@ export default function Affectation({ showMarket }) {
       ) : list.map(({ a, st }) => (
         <button className={`card aff-card ${st.enAttente ? 'wait' : ''}`} key={a.id} onClick={() => setSheet({ k: 'detail', id: a.id })}>
           <div className="card-h">
-            <div><b>{a.data.titre}</b><p className="muted small">{st.enAttente ? `⏳ Promis, pas encore reçu${a.data.date_prevue ? ` · prévu le ${dateFr(a.data.date_prevue)}` : ''}` : `Reçu le ${dateFr(a.data.date_recu || a.data.date)}`}</p></div>
+            <div><b>{a.data.titre}</b><p className={`small ${st.partiel ? 'warn-t' : 'muted'}`}>{etatRecu(st, a)}</p></div>
             <b>{money(a.data.montant)}</b>
           </div>
           {!st.enAttente && <Progress value={st.nb ? st.nbFait / st.nb : 0} color={st.fini ? 'var(--pos)' : 'var(--violet)'} />}
@@ -129,6 +144,8 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
   const [defaire, setDefaire] = useState(null);
   const [recu, setRecu] = useState(false);
   const [voirFait, setVoirFait] = useState(false);
+  const [voirRecus, setVoirRecus] = useState(false);
+  const [suppRecu, setSuppRecu] = useState(null);
   const a = s.getRec(id);
   if (!a) return null;
   const st = affStats(a);
@@ -142,15 +159,32 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
         <p>{a.data.source === 'om_moi' ? 'Ma part OrlyMarket' : (a.data.origine || 'Somme reçue')}</p>
         <h2>{money(a.data.montant)}</h2>
         {!st.enAttente && <Progress value={st.nb ? st.nbFait / st.nb : 0} color="#fff" />}
-        <small>{st.enAttente ? 'Pas encore reçu' : `Reçu le ${dateFr(a.data.date_recu || a.data.date)}`} · fait {money(st.fait)} · reste {money(st.aFaire)}{st.libre > 0 ? ` · pas encore réparti ${money(st.libre)}` : ''}</small>
+        <small>Reçu {money(st.recu)}{st.aRecevoir ? ` · reste à recevoir ${money(st.aRecevoir)}` : ' · tout est reçu'}</small>
+        <small>Déjà remis / mis de côté {money(st.fait)} · reste à faire {money(st.aFaire)}{st.libre > 0 ? ` · pas encore réparti ${money(st.libre)}` : ''}</small>
       </div>
+      {st.partiel && (
+        <div className="alert info aff-wait">
+          <Clock size={18} />
+          <div className="grow"><b>Reçu {money(st.recu)} sur {money(a.data.montant)}.</b><br />Il reste <b>{money(st.aRecevoir)}</b> à recevoir{a.data.date_prevue ? ` (prévu le ${dateFr(a.data.date_prevue)})` : ''}. Disponible pour les lignes : {money(Math.max(0, st.dispo))}.</div>
+        </div>
+      )}
       {st.enAttente && (
         <div className="alert warn aff-wait">
           <Clock size={18} />
           <div className="grow"><b>En attente : l'argent n'est pas encore là.</b><br />{a.data.date_prevue ? `Prévu le ${dateFr(a.data.date_prevue)}. ` : ''}Rien n'est coché tant que vous ne l'avez pas reçu.</div>
         </div>
       )}
-      {st.enAttente && <button className="btn primary full" onClick={() => setRecu(true)}>J'ai reçu l'argent</button>}
+      {st.aRecevoir > 0 && <button className={`btn ${st.enAttente ? 'primary' : 'soft'} full`} onClick={() => setRecu(true)}>{st.enAttente ? "J'ai reçu de l'argent" : `J'ai reçu une autre somme (reste ${money(st.aRecevoir)})`}</button>}
+      {st.recus.length > 0 && (st.partiel || st.recus.length > 1) && (
+        <section className="card grp">
+          <button className="grp-h" onClick={() => setVoirRecus(!voirRecus)}>
+            <span>{voirRecus ? '▾' : '▸'} Sommes reçues ({st.recus.length})</span><small>{money(st.recu)}</small>
+          </button>
+          {voirRecus && st.recus.map((r) => (
+            <button className="kv hist-ligne" key={r.id} style={{ width: '100%' }} onClick={() => setSuppRecu(r)}><span>{dateFr(r.date)}</span><b>{money(r.montant)}</b></button>
+          ))}
+        </section>
+      )}
       {st.libre < 0 && <div className="alert warn">Les lignes dépassent le montant de {money(-st.libre)}.</div>}
       {lignes.length === 0 && <p className="muted">Ajoutez à qui ou à quoi va cet argent.</p>}
       {aFaire.length > 0 && (
@@ -181,16 +215,25 @@ function AffDetail({ id, showMarket, onEdit, onClose }) {
         </section>
       )}
       <p className="muted small">Une ligne cochée passe dans « Déjà fait ». Une dette cochée est déduite dans Dettes ; une enveloppe cochée reçoit le montant.</p>
-      {conf && <ConfirmLigne l={conf} s={s} onClose={() => setConf(null)} onYes={(date) => { toggleLigne(s, a, conf.id, date); setConf(null); toast('Fait ✓'); }} />}
+      {conf && <ConfirmLigne l={conf} s={s} dispo={st.dispo} onClose={() => setConf(null)} onYes={(date) => { toggleLigne(s, a, conf.id, date); setConf(null); toast('Fait ✓'); }} />}
       {defaire && <Confirm text={`Annuler « ${defaire.libelle} » ? Ce qui avait été ajouté (dette, enveloppe) sera retiré.`} yes="Annuler la coche" onNo={() => setDefaire(null)} onYes={() => { toggleLigne(s, a, defaire.id); setDefaire(null); }} />}
-      {recu && <RecuSheet a={a} onClose={() => setRecu(false)} onYes={(date) => { s.save('affectation', { ...a.data, recu: true, date_recu: date }, { id: a.id }); setRecu(false); toast('Argent reçu ✓ Vous pouvez cocher les lignes'); }} />}
+      {recu && <RecuSheet reste={st.aRecevoir} prevue={a.data.date_prevue} onClose={() => setRecu(false)} onYes={(r, prevue) => {
+        const recus = [...st.recus, r];
+        const tout = recus.reduce((x, y) => x + num(y.montant), 0) >= num(a.data.montant);
+        s.save('affectation', { ...a.data, recus, recu: true, date_recu: r.date, date_prevue: tout ? '' : prevue }, { id: a.id });
+        setRecu(false); toast(tout ? 'Tout est reçu ✓' : `Reçu ${money(r.montant)} ✓ Reste ${money(num(a.data.montant) - recus.reduce((x, y) => x + num(y.montant), 0))}`);
+      }} />}
+      {suppRecu && <Confirm text={`Retirer la somme reçue de ${money(suppRecu.montant)} du ${dateFr(suppRecu.date)} ?`} yes="Retirer" onNo={() => setSuppRecu(null)} onYes={() => {
+        const recus = st.recus.filter((r) => r.id !== suppRecu.id);
+        s.save('affectation', { ...a.data, recus, recu: recus.length > 0 }, { id: a.id }); setSuppRecu(null);
+      }} />}
       {add && <LigneSheet showMarket={showMarket} onClose={() => setAdd(false)} onSave={(l) => { s.save('affectation', { ...a.data, lignes: [...lignes, l] }, { id: a.id }); setAdd(false); }} />}
       {del && <Confirm text="Supprimer cette répartition ? Ce qui a déjà été coché (dettes, enveloppes) reste enregistré." onNo={() => setDel(false)} onYes={() => { s.remove(a.id); onClose(); }} />}
     </Sheet>
   );
 }
 
-function ConfirmLigne({ l, s, onClose, onYes }) {
+function ConfirmLigne({ l, s, dispo, onClose, onYes }) {
   const [date, setDate] = useState(today());
   const q = l.type === 'dette' ? `Avez-vous bien remis ${money(l.montant)} ?` : l.type === 'env_foyer' || l.type === 'env_om' ? `Avez-vous bien mis ${money(l.montant)} de côté ?` : `Est-ce bien fait (${money(l.montant)}) ?`;
   return (
@@ -198,17 +241,44 @@ function ConfirmLigne({ l, s, onClose, onYes }) {
       <p><b>{l.libelle}</b></p>
       <p className="muted small">{typeLabel(s, l)}</p>
       <p>{q}</p>
+      {num(l.montant) > dispo && <div className="alert warn">Attention : il ne reste que {money(Math.max(0, dispo))} de l'argent déjà reçu.</div>}
       <Field label="Fait le"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
     </Sheet>
   );
 }
 
-function RecuSheet({ a, onClose, onYes }) {
-  const [date, setDate] = useState(today());
+// Une somme reçue : tout ce qui reste, ou seulement une partie
+function RecuFields({ reste, mode, setMode, m, setM, date, setDate, prevue, setPrevue }) {
+  const apres = mode === 'tout' ? 0 : Math.max(0, reste - num(m));
   return (
-    <Sheet title="Argent reçu" onClose={onClose} footer={<button className="btn primary full" onClick={() => onYes(date)}>Valider</button>}>
-      <p>Vous avez reçu les <b>{money(a.data.montant)}</b> de « {a.data.titre} » ?</p>
+    <>
+      <div className="chips">
+        <button type="button" className={`chip ${mode === 'tout' ? 'on' : ''}`} onClick={() => setMode('tout')}>Tout ({money(reste)})</button>
+        <button type="button" className={`chip ${mode === 'partie' ? 'on' : ''}`} onClick={() => setMode('partie')}>Une partie seulement</button>
+      </div>
+      {mode === 'partie' && <Field label="Montant reçu (avance)"><MoneyInput value={m} onChange={setM} autoFocus /></Field>}
       <Field label="Reçu le"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      {mode === 'partie' && num(m) > 0 && (
+        <>
+          <div className={`alert ${num(m) > reste ? 'danger' : 'info'}`}>{num(m) > reste ? `C'est plus que le reste attendu (${money(reste)}).` : <>Il restera <b>{money(apres)}</b> à recevoir.</>}</div>
+          {apres > 0 && <Field label="Le reste est prévu pour le (facultatif)" help="L'application vous le rappellera ce jour-là."><input type="date" value={prevue || ''} onChange={(e) => setPrevue(e.target.value)} /></Field>}
+        </>
+      )}
+    </>
+  );
+}
+
+function RecuSheet({ reste, prevue: p0, onClose, onYes }) {
+  const [mode, setMode] = useState('tout');
+  const [m, setM] = useState('');
+  const [date, setDate] = useState(today());
+  const [prevue, setPrevue] = useState(p0 || '');
+  const montant = mode === 'tout' ? reste : num(m);
+  const ok = montant > 0 && montant <= reste;
+  return (
+    <Sheet title="Argent reçu" onClose={onClose} footer={<button className="btn primary full" disabled={!ok} onClick={() => onYes({ id: uid(), date, montant }, prevue)}>Valider</button>}>
+      <p>Avez-vous reçu tout ce qui restait, ou seulement une partie ?</p>
+      <RecuFields reste={reste} mode={mode} setMode={setMode} m={m} setM={setM} date={date} setDate={setDate} prevue={prevue} setPrevue={setPrevue} />
       <p className="muted small">Ensuite, cochez chaque ligne quand elle est vraiment faite.</p>
     </Sheet>
   );
@@ -267,6 +337,8 @@ function AffForm({ rec, source, montant, showMarket, onClose, onSaved }) {
     date: today(), recu: true, date_recu: today(), date_prevue: '', lignes: [],
   });
   const [err, setErr] = useState(null);
+  const [etat, setEtat] = useState('tout'); // tout | partie | attente (nouvelle somme)
+  const [avance, setAvance] = useState('');
   const up = (k, v) => setD((x) => ({ ...x, [k]: v }));
   const setLine = (i) => (fn) => setD((x) => ({ ...x, lignes: x.lignes.map((l, j) => (j === i ? fn(l) : l)) }));
   const newLine = (extra = {}) => ({ id: uid(), libelle: '', montant: '', type: 'simple', fait: false, ...extra });
@@ -278,12 +350,19 @@ function AffForm({ rec, source, montant, showMarket, onClose, onSaved }) {
     const bad = (d.lignes || []).find((l) => ((l.libelle || '').trim() || num(l.montant)) && !ligneOk(l));
     if (bad) return setErr(`Ligne « ${bad.libelle || 'sans nom'} » : choisissez la dette ou l'enveloppe, et le montant.`);
     const lignes = (d.lignes || []).filter(ligneOk).map((l) => ({ ...l, montant: num(l.montant) }));
-    const data = { ...d, titre: d.titre.trim(), montant: num(d.montant), lignes, date: d.recu ? d.date_recu : (d.date || today()) };
+    if (!rec && etat === 'partie' && !(num(avance) > 0 && num(avance) < num(d.montant))) return setErr("Indiquez l'avance reçue (moins que le montant total).");
+    const data = { ...d, titre: d.titre.trim(), montant: num(d.montant), lignes };
+    if (!rec) {
+      const dr = d.date_recu || today();
+      data.recus = etat === 'attente' ? [] : [{ id: uid(), date: dr, montant: etat === 'tout' ? num(d.montant) : num(avance) }];
+      data.recu = etat !== 'attente';
+      data.date = etat === 'attente' ? today() : dr;
+      if (etat === 'tout') data.date_prevue = '';
+    }
     const saved = s.save('affectation', data, { id: rec?.id, shared: rec ? undefined : false });
     toast('Enregistré ✓');
     onSaved(saved);
   };
-  const dejaCoche = (d.lignes || []).some((l) => l.fait);
   return (
     <Sheet title={rec ? 'Modifier' : 'Somme à répartir'} onClose={onClose} footer={<button className="btn primary full" onClick={submit}>Enregistrer</button>}>
       {showMarket && !rec && (
@@ -295,15 +374,21 @@ function AffForm({ rec, source, montant, showMarket, onClose, onSaved }) {
       <Field label="Nom"><input value={d.titre} onChange={(e) => up('titre', e.target.value)} placeholder="Ex. Argent reçu de Clémentine" /></Field>
       {d.source === 'autre' && <Field label="D'où vient l'argent ? (facultatif)"><input value={d.origine || ''} onChange={(e) => up('origine', e.target.value)} placeholder="Cadeau, prime, remboursement…" /></Field>}
       <Field label="Montant"><MoneyInput value={d.montant} onChange={(v) => up('montant', v)} /></Field>
-      <Field label="Avez-vous déjà cet argent en main ?">
-        <div className="chips">
-          <button type="button" className={`chip ${d.recu !== false ? 'on' : ''}`} onClick={() => setD((x) => ({ ...x, recu: true, date_recu: x.date_recu || today() }))}>Oui, je l'ai</button>
-          <button type="button" className={`chip ${d.recu === false ? 'on' : ''}`} disabled={dejaCoche} onClick={() => up('recu', false)}>Pas encore (promis)</button>
-        </div>
-      </Field>
-      {d.recu !== false
-        ? <Field label="Reçu le"><input type="date" value={d.date_recu || today()} onChange={(e) => up('date_recu', e.target.value)} /></Field>
-        : <Field label="Prévu pour le (facultatif)" help="L'application vous le rappellera ce jour-là."><input type="date" value={d.date_prevue || ''} onChange={(e) => up('date_prevue', e.target.value)} /></Field>}
+      {!rec ? (
+        <>
+          <Field label="Avez-vous déjà cet argent en main ?">
+            <div className="chips">
+              <button type="button" className={`chip ${etat === 'tout' ? 'on' : ''}`} onClick={() => setEtat('tout')}>Oui, tout</button>
+              <button type="button" className={`chip ${etat === 'partie' ? 'on' : ''}`} onClick={() => setEtat('partie')}>Une partie (avance)</button>
+              <button type="button" className={`chip ${etat === 'attente' ? 'on' : ''}`} onClick={() => setEtat('attente')}>Pas encore (promis)</button>
+            </div>
+          </Field>
+          {etat === 'partie' && <Field label="Avance reçue"><MoneyInput value={avance} onChange={setAvance} /></Field>}
+          {etat !== 'attente' && <Field label="Reçu le"><input type="date" value={d.date_recu || today()} onChange={(e) => up('date_recu', e.target.value)} /></Field>}
+          {etat === 'partie' && num(avance) > 0 && <div className={`alert ${num(avance) >= num(d.montant) ? 'danger' : 'info'}`}>{num(avance) >= num(d.montant) ? "L'avance doit être plus petite que le montant total (sinon choisissez « Oui, tout »)." : <>Reçu {money(avance)} sur {money(d.montant)} : il reste <b>{money(num(d.montant) - num(avance))}</b> à recevoir.</>}</div>}
+          {etat !== 'tout' && <Field label={etat === 'partie' ? 'Le reste est prévu pour le (facultatif)' : 'Prévu pour le (facultatif)'} help="L'application vous le rappellera ce jour-là."><input type="date" value={d.date_prevue || ''} onChange={(e) => up('date_prevue', e.target.value)} /></Field>}
+        </>
+      ) : <p className="muted small">Les sommes reçues se notent dans la fiche (« J'ai reçu… »).</p>}
 
       <h3 className="sec-t">À qui / à quoi va cet argent ?</h3>
       {dettes.filter((x) => !dejaDette(x.id)).length > 0 && (

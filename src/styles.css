@@ -616,3 +616,4 @@ body { background: linear-gradient(180deg, #FCEFF7 0%, #F6EAFB 55%, #FBEFF6 100%
 .aff-wait { display: flex; gap: 10px; align-items: flex-start; }
 .aff-card.wait { border-left: 6px solid #F59E0B; }
 .task:disabled { opacity: .6; }
+.warn-t { color: #C2410C; font-weight: 600; }

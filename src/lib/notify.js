@@ -5,6 +5,7 @@ import { money, monthKey, today, addDays, addMonths, num } from './format.js';
 import { tasksOn, isDone, aboEcheance } from './agenda.js';
 import { checkUpdate } from './update.js';
 import { budgetMois, FOYER_START } from '../screens/FoyerV2.jsx';
+import { affStats } from '../screens/Affectation.jsx';
 
 let channelDone = false;
 let timer = null;
@@ -131,8 +132,9 @@ async function doRefresh(store) {
     }
   }
   for (const a of store.list('affectation')) {
-    if (a.data.recu !== false || !a.data.date_prevue) continue;
-    add('Argent promis attendu 💰', `« ${a.data.titre} » (${money(a.data.montant)}) était prévu aujourd'hui. Reçu ? Ouvrez Foyer › Répartir.`, at(a.data.date_prevue, 9));
+    const st = affStats(a);
+    if (!st.aRecevoir || !a.data.date_prevue) continue;
+    add('Argent promis attendu 💰', `« ${a.data.titre} » : ${money(st.aRecevoir)} ${st.partiel ? 'restant ' : ''}prévu aujourd'hui. Reçu ? Ouvrez Foyer › Répartir.`, at(a.data.date_prevue, 9));
   }
   if (prefs.notif.abonnements) {
     for (const a of store.list('abonnement')) {
