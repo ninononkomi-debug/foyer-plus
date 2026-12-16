@@ -91,8 +91,10 @@ export function verserLigne(s, a, ligneId, date, montant) {
   if (!l) return;
   const d = date || today();
   const reste = Math.max(0, num(l.montant) - payeLigne(l));
-  const m = Math.min(montant ? num(montant) : reste, reste);
+  const m = montant ? num(montant) : reste;
   if (m <= 0) return;
+  // Remis plus que prévu : la ligne prend le montant réellement remis
+  if (m > reste) l.montant = payeLigne(l) + m;
   l.versements = [...versementsDe(l), { id: uid(), date: d, montant: m, lien: appliquer(s, a, l, m, d) }];
   l.lien = null;
   if (payeLigne(l) >= num(l.montant)) { l.fait = true; l.fait_le = d; }
@@ -261,10 +263,12 @@ function ConfirmLigne({ l, s, dispo, onClose, onYes, onAnnuler }) {
   const reste = num(l.montant) - deja;
   const vs = versementsDe(l);
   const montant = mode === 'tout' ? reste : num(m);
-  const ok = montant > 0 && montant <= reste;
+  const ok = montant > 0;
+  const dette = l.type === 'dette' && l.dette ? s.getRec(l.dette) : null;
+  const resteDette = dette ? detteReste(dette) : null;
   const verbe = l.type === 'env_foyer' || l.type === 'env_om' ? 'mis de côté' : 'remis';
   return (
-    <Sheet title="Confirmer" onClose={onClose} footer={<div className="row gap"><button className="btn ghost grow" onClick={onClose}>Pas encore</button><button className="btn primary grow" disabled={!ok} onClick={() => onYes(date, mode === 'tout' ? null : num(m))}>{mode === 'tout' ? "Oui, c'est fait" : "Noter l'avance"}</button></div>}>
+    <Sheet title="Confirmer" onClose={onClose} footer={<div className="row gap"><button className="btn ghost grow" onClick={onClose}>Pas encore</button><button className="btn primary grow" disabled={!ok} onClick={() => onYes(date, mode === 'tout' ? null : num(m))}>{mode === 'tout' || montant >= reste ? "Oui, c'est fait" : "Noter l'avance"}</button></div>}>
       <p><b>{l.libelle}</b> · {money(l.montant)}</p>
       <p className="muted small">{typeLabel(s, l)}</p>
       {deja > 0 && (
@@ -273,10 +277,13 @@ function ConfirmLigne({ l, s, dispo, onClose, onYes, onAnnuler }) {
       <p>Qu'avez-vous {verbe} ?</p>
       <div className="chips">
         <button type="button" className={`chip ${mode === 'tout' ? 'on' : ''}`} onClick={() => setMode('tout')}>Tout {deja > 0 ? 'le reste ' : ''}({money(reste)})</button>
-        <button type="button" className={`chip ${mode === 'partie' ? 'on' : ''}`} onClick={() => setMode('partie')}>Une partie (avance)</button>
+        <button type="button" className={`chip ${mode === 'partie' ? 'on' : ''}`} onClick={() => setMode('partie')}>Un autre montant</button>
       </div>
-      {mode === 'partie' && <Field label="Montant de l'avance"><MoneyInput value={m} onChange={setM} autoFocus /></Field>}
-      {mode === 'partie' && num(m) > 0 && <div className={`alert ${num(m) > reste ? 'danger' : 'info'}`}>{num(m) > reste ? `C'est plus que le reste (${money(reste)}).` : <>Après cette avance, il restera <b>{money(reste - num(m))}</b> à {l.type === 'env_foyer' || l.type === 'env_om' ? 'mettre de côté' : 'remettre'}.</>}</div>}
+      {mode === 'partie' && <Field label="Montant remis (moins ou plus que prévu)"><MoneyInput value={m} onChange={setM} autoFocus /></Field>}
+      {mode === 'partie' && num(m) > 0 && (num(m) > reste
+        ? <div className="alert info">C'est <b>{money(num(m) - reste)} de plus</b> que prévu : la ligne passera à {money(deja + num(m))} et sera cochée.</div>
+        : <div className="alert info">Après cette avance, il restera <b>{money(reste - num(m))}</b> à {l.type === 'env_foyer' || l.type === 'env_om' ? 'mettre de côté' : 'remettre'}.</div>)}
+      {resteDette !== null && montant > resteDette && <div className="alert warn">La dette envers {dette.data.personne} n'est que de {money(resteDette)}.</div>}
       {montant > dispo && <div className="alert warn">Attention : il ne reste que {money(Math.max(0, dispo))} de l'argent déjà reçu.</div>}
       <Field label="Fait le"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       {deja > 0 && <button className="link danger-t" onClick={onAnnuler}>Annuler les avances déjà notées</button>}
