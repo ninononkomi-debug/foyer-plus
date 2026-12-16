@@ -514,6 +514,91 @@ export async function foyerRecapCanvas(r) {
   });
 }
 
+// ---------------- LOYER : reçu / relevé pour le locataire, répartition pour le foyer ----------------
+function bandeau(ctx, on, kicker, title, sub, right) {
+  if (on) {
+    const g = ctx.createLinearGradient(0, 0, W, 220);
+    g.addColorStop(0, '#0F1E36'); g.addColorStop(1, '#1D3A66');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 220);
+    ctx.fillStyle = '#C9A45C'; ctx.fillRect(0, 216, W, 4);
+    ctx.fillStyle = '#C9D3E3'; ctx.font = F(700, 22); ctx.fillText(kicker, PAD, 64);
+    ctx.fillStyle = '#fff'; ctx.font = F(800, 50); ctx.fillText(title, PAD, 132);
+    ctx.font = F(600, 25); ctx.fillStyle = '#E8EEF8'; ctx.fillText(sub, PAD, 180);
+    if (right) { ctx.textAlign = 'right'; ctx.font = F(600, 21); ctx.fillStyle = '#C9D3E3'; ctx.fillText(right, W - PAD, 64); ctx.textAlign = 'left'; }
+  }
+  return 260;
+}
+function parties(ctx, on, y, gauche, droite) {
+  const w = (W - 2 * PAD - 24) / 2;
+  [[gauche, PAD], [droite, PAD + w + 24]].forEach(([b, x]) => {
+    if (on) {
+      ctx.fillStyle = '#F3F5F8'; rr(ctx, x, y, w, 118, 18); ctx.fill();
+      ctx.fillStyle = C.muted; ctx.font = F(700, 19); ctx.fillText(b[0], x + 24, y + 40);
+      ctx.fillStyle = C.ink; ctx.font = F(800, 27); ctx.fillText(b[1], x + 24, y + 84);
+    }
+  });
+  return y + 118 + 36;
+}
+
+export async function loyerRecuCanvas(r) {
+  await fontsReady();
+  const IW = W - 2 * PAD;
+  const un = r.mois.length === 1;
+  return compose((ctx, on) => {
+    let y = bandeau(ctx, on, 'LOYER', un ? 'Reçu de loyer' : 'Relevé des loyers', un ? r.mois[0].label : `${r.mois[r.mois.length - 1].label} → ${r.mois[0].label}`, `Édité le ${r.edite}`);
+    y = parties(ctx, on, y, ['BAILLEUR', r.bailleur], ['LOCATAIRE', r.locataire]);
+    if (un) {
+      const m = r.mois[0];
+      if (on) {
+        ctx.fillStyle = C.ink; ctx.font = F(600, 25);
+        const t = `Reçu la somme de ${enLettres(m.recu)} francs CFA (${money(m.recu)}) au titre du loyer de ${m.label}.`;
+        wrap(ctx, t, IW).forEach((ln, i) => ctx.fillText(ln, PAD, y + 26 + i * 38));
+      }
+      ctx.font = F(600, 25); y += wrap(ctx, `Reçu la somme de ${enLettres(m.recu)} francs CFA (${money(m.recu)}) au titre du loyer de ${m.label}.`, IW).length * 38 + 30;
+      y = sectionTitle(ctx, on, y, 'VERSEMENTS');
+      y = table(ctx, on, y, [{ t: 'DATE', w: IW - 300 }, { t: 'MONTANT', w: 300, a: 'right' }], m.versements.map((v) => ({ cells: [dateFr(v.date), money(v.montant)] })));
+      y = recap(ctx, on, y + 20, [
+        { l: 'Loyer du mois', v: money(m.du) },
+        { l: 'Total reçu', v: money(m.recu), bold: true },
+        m.reste > 0 ? { l: 'RESTE À PAYER', v: money(m.reste), big: true, fill: '#B42318', fg: '#fff' } : { l: 'SOLDÉ', v: '✓', big: true, fill: '#0E7A53', fg: '#fff' },
+      ]);
+    } else {
+      const rows = r.mois.map((m) => ({ cells: [m.label, money(m.du), money(m.recu), m.reste > 0 ? money(m.reste) : 'Soldé ✓'] }));
+      y = table(ctx, on, y, [{ t: 'MOIS', w: IW - 690 }, { t: 'LOYER', w: 230, a: 'right' }, { t: 'REÇU', w: 230, a: 'right' }, { t: 'RESTE', w: 230, a: 'right' }], rows);
+      const T = r.mois.reduce((x, m) => ({ du: x.du + m.du, recu: x.recu + m.recu, reste: x.reste + m.reste }), { du: 0, recu: 0, reste: 0 });
+      y = recap(ctx, on, y + 20, [
+        { l: 'Total des loyers', v: money(T.du) },
+        { l: 'Total reçu', v: money(T.recu), bold: true },
+        T.reste > 0 ? { l: 'RESTE À PAYER', v: money(T.reste), big: true, fill: '#B42318', fg: '#fff' } : { l: 'TOUT EST SOLDÉ', v: '✓', big: true, fill: '#0E7A53', fg: '#fff' },
+      ]);
+    }
+    y += 40;
+    if (on) { ctx.fillStyle = '#F3F5F8'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText(`${r.bailleur} · merci pour votre règlement`, W / 2, y + 58); ctx.textAlign = 'left'; }
+    return y + 100;
+  });
+}
+
+export async function loyerRepartCanvas(r) {
+  await fontsReady();
+  const IW = W - 2 * PAD;
+  return compose((ctx, on) => {
+    let y = bandeau(ctx, on, 'FOYER · LOYER', 'Répartition du loyer', r.label, `Édité le ${r.edite}`);
+    y = parties(ctx, on, y, ['REÇU DU LOCATAIRE', money(r.recu)], ['RÉPARTI', `${money(r.reparti)} · ${r.faits}/${r.lignes.length} fait${r.faits > 1 ? 's' : ''}`]);
+    y = sectionTitle(ctx, on, y, "CE QU'ON FAIT DE L'ARGENT");
+    y = table(ctx, on, y, [{ t: 'LIGNE', w: IW - 470 }, { t: 'MONTANT', w: 250, a: 'right' }, { t: 'ÉTAT', w: 220, a: 'center' }],
+      r.lignes.map((l) => ({ cells: [l.libelle + (l.env ? ` → ${l.env}` : ''), money(l.montant), l.fait ? 'Fait ✓' : 'À faire'] })));
+    const reste = r.recu - r.reparti;
+    y = recap(ctx, on, y + 20, [
+      { l: 'Reçu', v: money(r.recu) },
+      { l: 'Réparti', v: money(r.reparti) },
+      { l: reste === 0 ? 'TOUT EST RÉPARTI' : reste > 0 ? 'RESTE À RÉPARTIR' : 'DÉPASSEMENT', v: money(Math.abs(reste)), big: true, fill: reste === 0 ? '#0E7A53' : reste > 0 ? '#C2650A' : '#B42318', fg: '#fff' },
+    ]);
+    y += 40;
+    if (on) { ctx.fillStyle = '#F3F5F8'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText('Orly · suivi du foyer', W / 2, y + 58); ctx.textAlign = 'left'; }
+    return y + 100;
+  });
+}
+
 // ---------------- Partage ----------------
 export async function shareCanvas(canvas, filename, text) {
   const dataUrl = canvas.toDataURL('image/png');

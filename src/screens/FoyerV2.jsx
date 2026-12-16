@@ -4,7 +4,7 @@ import { useStore } from '../lib/store.js';
 import { money, num, today, dateFr, monthKey, monthLabel, uid, addMonths } from '../lib/format.js';
 import { ScreenHead, Sheet, Field, MoneyInput, Segmented, MonthNav, Empty, Confirm, useToast, Progress, Fab } from '../components/ui.jsx';
 import { caisses, empruntStats, factTotals, clienteName } from '../lib/market.js';
-import { foyerRecapCanvas, shareCanvas } from '../lib/docImage.js';
+import { foyerRecapCanvas, shareCanvas, loyerRecuCanvas, loyerRepartCanvas } from '../lib/docImage.js';
 import Affectation from './Affectation.jsx';
 import { DepenseGuidee } from './Noter.jsx';
 import { valeurNette, indicateurs } from '../lib/overview.js';
@@ -643,6 +643,11 @@ function RevenuSheet({ rec, onClose }) {
 // =====================================================================
 // 2. Loyer du locataire
 // =====================================================================
+// Le locataire peut payer en plusieurs fois : liste des versements du mois
+export const loyerVersements = (d) => (Array.isArray(d?.versements) ? d.versements : d?.verse ? [{ id: 'v0', date: d.date, montant: num(d.montant) }] : []);
+export const loyerRecu = (d) => loyerVersements(d).reduce((x, v) => x + num(v.montant), 0);
+export const loyerDu = (d, c) => num(d?.du ?? (d?.verse ? d.montant : c?.montant));
+
 function Loyer({ mk }) {
   const s = useStore();
   const toast = useToast();
@@ -650,38 +655,61 @@ function Loyer({ mk }) {
   const [ligne, setLigne] = useState(null);
   const [ouvert, setOuvert] = useState(true);
   const [histO, setHistO] = useState({});
+  const [vers, setVers] = useState(null); // versement à ajouter / modifier
+  const [supp, setSupp] = useState(false);
+  const [img, setImg] = useState(null); // { k: 'recu' | 'releve' | 'repart' }
   const cfg = s.list('loyer_cfg')[0];
   const c = cfg?.data || { locataire: 'Locataire', montant: 150000, modele: [] };
   const rec = s.list('loyer_mois').find((x) => x.data.mois === mk);
   const d = rec?.data;
   const lignes = d?.lignes || [];
+  const du = loyerDu(d, c);
+  const recu = loyerRecu(d);
+  const resteDu = Math.max(0, du - recu);
   const reparti = lignes.reduce((x, l) => x + num(l.montant), 0);
-  const marquer = () => {
-    s.save('loyer_mois', { mois: mk, verse: true, date: today(), montant: num(c.montant), lignes: (c.modele || []).map((m) => ({ id: uid(), libelle: m.libelle, montant: num(m.montant), env: m.env || '', fait: false })) }, { shared: true });
-    toast('Loyer reçu ✓');
+  // Enregistre le mois à partir de la liste des versements
+  const saveVersements = (vs, du2 = du) => {
+    const tot = vs.reduce((x, v) => x + num(v.montant), 0);
+    const last = [...vs].sort((x, y) => (x.date || '').localeCompare(y.date || '')).pop();
+    const base = d ? { ...d } : { mois: mk, lignes: (c.modele || []).map((m) => ({ id: uid(), libelle: m.libelle, montant: num(m.montant), env: m.env || '', fait: false })) };
+    s.save('loyer_mois', { ...base, mois: mk, du: num(du2), versements: vs, montant: tot, verse: tot >= num(du2) && tot > 0, date: last?.date || today() }, { id: rec?.id, shared: rec ? undefined : true });
   };
   const saveLignes = (ls) => s.save('loyer_mois', { ...d, lignes: ls }, { id: rec.id });
   const hist = Array.from({ length: 6 }, (_, i) => addMonths(mk, -i)).map((m) => ({ m, r: s.list('loyer_mois').find((x) => x.data.mois === m) }));
+  const vs = loyerVersements(d);
   return (
     <>
       <section className="card">
         <div className="card-h">
-          <div className="row gap"><span className="ico"><KeyRound size={19} /></span><div><b>{c.locataire}</b><p className="muted small">{money(c.montant)} chaque fin de mois</p></div></div>
+          <div className="row gap"><span className="ico"><KeyRound size={19} /></span><div><b>{c.locataire}</b><p className="muted small">{money(c.montant)} chaque mois</p></div></div>
           <button className="icon-btn" onClick={() => setCfgOpen(true)} aria-label="Réglages du loyer"><Settings2 size={19} /></button>
         </div>
-        {d?.verse ? (
-          <div className="alert info"><CheckCircle2 size={18} /> {monthLabel(mk)} : {money(d.montant)} versés le {dateFr(d.date)}</div>
-        ) : (
-          <>
-            <div className="alert warn">{monthLabel(mk)} : pas encore versé</div>
-            <button className="btn primary full" onClick={marquer}>Le locataire a versé {money(c.montant)}</button>
-          </>
+        {recu === 0 && <div className="alert warn">{monthLabel(mk)} : pas encore versé ({money(du)} attendus)</div>}
+        {recu > 0 && resteDu > 0 && <div className="alert warn">{monthLabel(mk)} : reçu <b>{money(recu)}</b> sur {money(du)} · reste <b>{money(resteDu)}</b></div>}
+        {recu > 0 && resteDu === 0 && <div className="alert info"><CheckCircle2 size={18} /> {monthLabel(mk)} : {money(recu)} reçus · soldé</div>}
+        {vs.length > 0 && (
+          <div className="list" style={{ margin: '0 -14px' }}>
+            {vs.map((v) => (
+              <button key={v.id} className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setVers(v)}>
+                <div className="grow item-main"><b>Versement du {dateFr(v.date)}</b><small>Toucher pour modifier ou supprimer</small></div>
+                <b>{money(v.montant)}</b>
+              </button>
+            ))}
+          </div>
         )}
+        {resteDu > 0 && <button className="btn primary full" onClick={() => setVers({})}>{recu === 0 ? 'Le locataire a versé' : 'Noter un autre versement'}</button>}
+        {recu > 0 && (
+          <div className="row gap">
+            <button className="btn soft sm grow" onClick={() => setImg({ k: 'recu' })}>Reçu pour le locataire</button>
+            <button className="btn soft sm grow" onClick={() => setImg({ k: 'repart' })}>Répartition (image)</button>
+          </div>
+        )}
+        {rec && <button className="link danger-t" onClick={() => setSupp(true)}>Supprimer {monthLabel(mk)}</button>}
       </section>
-      {d?.verse && (
+      {recu > 0 && (
         <section className="card grp">
           <button className="grp-h" onClick={() => setOuvert(!ouvert)}>
-            <span>{ouvert ? '▾' : '▸'} Ce qu'on fait des {money(d.montant)}</span>
+            <span>{ouvert ? '▾' : '▸'} Ce qu'on fait des {money(recu)}</span>
             <small>{lignes.filter((l) => l.fait).length}/{lignes.length} faits</small>
           </button>
           {ouvert && <>
@@ -700,22 +728,23 @@ function Loyer({ mk }) {
           </div>
           <div className="totals">
             <div className="kv"><span>Réparti</span><b>{money(reparti)}</b></div>
-            <div className="kv big"><span>Reste à répartir</span><b className={d.montant - reparti < 0 ? 'neg' : ''}>{money(num(d.montant) - reparti)}</b></div>
+            <div className="kv big"><span>Reste à répartir</span><b className={recu - reparti < 0 ? 'neg' : ''}>{money(recu - reparti)}</b></div>
           </div>
-          <button className="link danger-t" onClick={() => s.remove(rec.id)}>Annuler « versé » pour ce mois</button>
           </>}
         </section>
       )}
-      <h3 className="sec-t">Les derniers mois</h3>
+      <div className="row between"><h3 className="sec-t">Les derniers mois</h3><button className="link" onClick={() => setImg({ k: 'releve' })}>Relevé pour le locataire</button></div>
       <div className="card list">
         {hist.map(({ m, r }) => {
           const ls = r?.data.lignes || [];
           const o = histO[m];
+          const rc = loyerRecu(r?.data);
+          const dm = loyerDu(r?.data, c);
           return (
             <div key={m}>
               <button className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => ls.length && setHistO({ ...histO, [m]: !o })}>
-                <div className="grow item-main"><b style={{ textTransform: 'capitalize' }}>{ls.length ? (o ? '▾ ' : '▸ ') : ''}{monthLabel(m)}</b><small>{r?.data.verse ? `Versé le ${dateFr(r.data.date)}${ls.length ? ` · ${ls.filter((l) => l.fait).length}/${ls.length} faits` : ''}` : 'Pas encore versé'}</small></div>
-                {r?.data.verse ? <span className="st ok">{money(r.data.montant)}</span> : <span className="st late">—</span>}
+                <div className="grow item-main"><b style={{ textTransform: 'capitalize' }}>{ls.length ? (o ? '▾ ' : '▸ ') : ''}{monthLabel(m)}</b><small>{rc > 0 ? `${rc >= dm ? 'Soldé' : `Reçu ${money(rc)} sur ${money(dm)}`} · ${dateFr(r.data.date)}${ls.length ? ` · ${ls.filter((l) => l.fait).length}/${ls.length} faits` : ''}` : 'Pas encore versé'}</small></div>
+                {rc > 0 ? <span className={`st ${rc >= dm ? 'ok' : 'late'}`}>{money(rc)}</span> : <span className="st late">—</span>}
               </button>
               {o && ls.map((l) => (
                 <div className="kv hist-ligne" key={l.id}><span>{l.fait ? '✅' : '⬜'} {l.libelle}{l.env ? ` → ${ENVS.find((e) => e[0] === l.env)?.[1]}` : ''}</span><b>{money(l.montant)}</b></div>
@@ -724,9 +753,68 @@ function Loyer({ mk }) {
           );
         })}
       </div>
+      {vers && <VersementSheet v={vers.id ? vers : null} du={du} reste={resteDu} onClose={() => setVers(null)}
+        onSave={(v, du2) => { saveVersements(vers.id ? vs.map((x) => (x.id === v.id ? v : x)) : [...vs, v], du2); setVers(null); toast('Versement enregistré ✓'); }}
+        onDelete={vers.id ? () => { const rest = vs.filter((x) => x.id !== vers.id); if (rest.length) saveVersements(rest); else s.save('loyer_mois', { ...d, versements: [], montant: 0, verse: false, du }, { id: rec.id }); setVers(null); } : null} />}
+      {supp && <Confirm text={`Supprimer tout ${monthLabel(mk)} (versements et répartition) ? Vous pourrez le noter à nouveau.`} yes="Supprimer" onNo={() => setSupp(false)} onYes={() => { s.remove(rec.id); setSupp(false); toast(`${monthLabel(mk)} supprimé`); }} />}
+      {img && <LoyerImageSheet k={img.k} mk={mk} c={c} onClose={() => setImg(null)} />}
       {ligne && <LigneSheet withEnv l={ligne} onClose={() => setLigne(null)} onSave={(x) => { saveLignes(ligne.id ? lignes.map((y) => (y.id === ligne.id ? x : y)) : [...lignes, x]); setLigne(null); }} onDelete={ligne.id ? () => { saveLignes(lignes.filter((y) => y.id !== ligne.id)); setLigne(null); } : null} />}
       {cfgOpen && <LoyerCfg cfg={cfg} onClose={() => setCfgOpen(false)} />}
     </>
+  );
+}
+
+function VersementSheet({ v, du, reste, onClose, onSave, onDelete }) {
+  const [m, setM] = useState(v ? v.montant : reste || du);
+  const [date, setDate] = useState(v?.date || today());
+  const [loyer, setLoyer] = useState(du);
+  return (
+    <Sheet title={v ? 'Modifier le versement' : 'Le locataire a versé'} onClose={onClose}
+      footer={<div className="row gap">{onDelete && <button className="btn ghost danger-t" onClick={onDelete} aria-label="Supprimer"><Trash2 size={18} /></button>}<button className="btn primary grow" disabled={!(num(m) > 0)} onClick={() => onSave({ id: v?.id || uid(), date, montant: num(m) }, loyer)}>Enregistrer</button></div>}>
+      <Field label="Montant versé"><MoneyInput value={m} onChange={setM} autoFocus /></Field>
+      <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <Field label="Loyer de ce mois" help="Ce que le locataire doit pour ce mois. S'il verse moins, le reste reste dû."><MoneyInput value={loyer} onChange={setLoyer} /></Field>
+      {!v && num(m) > 0 && num(m) < reste && <div className="alert warn">Il restera {money(reste - num(m))} à payer pour ce mois.</div>}
+    </Sheet>
+  );
+}
+
+// Récaps en image : reçu du mois ou relevé (pour le locataire), répartition (pour le foyer)
+function LoyerImageSheet({ k, mk, c, onClose }) {
+  const s = useStore();
+  const toast = useToast();
+  const [cv, setCv] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const bailleur = s.household?.name || 'Le bailleur';
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const ligneMois = (r) => { const du = loyerDu(r.data, c); const recu = loyerRecu(r.data); return { label: cap(monthLabel(r.data.mois)), du, recu, reste: Math.max(0, du - recu), versements: loyerVersements(r.data) }; };
+    let p;
+    if (k === 'repart') {
+      const r = s.list('loyer_mois').find((x) => x.data.mois === mk);
+      const ls = r?.data.lignes || [];
+      p = loyerRepartCanvas({ label: cap(monthLabel(mk)), edite: dateFr(today()), recu: loyerRecu(r?.data), reparti: ls.reduce((x, l) => x + num(l.montant), 0), faits: ls.filter((l) => l.fait).length,
+        lignes: ls.map((l) => { const e = l.env ? ENVS.find((x) => x[0] === l.env)?.[1] : ''; return { ...l, env: e && !(l.libelle || '').toLowerCase().includes(e.toLowerCase()) ? e : '' }; }) });
+    } else {
+      const recs = k === 'recu'
+        ? s.list('loyer_mois').filter((x) => x.data.mois === mk)
+        : s.list('loyer_mois').filter((x) => loyerRecu(x.data) > 0 || x.data.du).sort((x, y) => y.data.mois.localeCompare(x.data.mois)).slice(0, 12);
+      p = loyerRecuCanvas({ bailleur, locataire: c.locataire || 'Locataire', edite: dateFr(today()), mois: recs.map(ligneMois) });
+    }
+    p.then((x) => { if (alive) setCv(x); }).catch((e) => toast(String(e.message || e), 'err'));
+    return () => { alive = false; };
+  }, [k, mk]);
+  const titre = k === 'repart' ? 'Répartition du loyer' : k === 'recu' ? 'Reçu de loyer' : 'Relevé des loyers';
+  const send = async () => {
+    setBusy(true);
+    try { await shareCanvas(cv, `${titre.replace(/ /g, '_')}_${mk}.png`, `${titre} · ${monthLabel(mk)}`); } catch (e) { if (!/cancel/i.test(String(e?.message))) toast("L'envoi n'a pas abouti", 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet title={titre} onClose={onClose} footer={<button className="btn primary full" disabled={!cv || busy} onClick={send}>{busy ? 'Ouverture…' : 'Envoyer sur WhatsApp'}</button>}>
+      {cv ? <img className="preview-img" src={cv.toDataURL('image/png')} alt={titre} /> : <p className="muted center">Préparation de l'image…</p>}
+      <p className="muted small center">{k === 'repart' ? 'À envoyer à votre époux.' : 'À envoyer au locataire.'}</p>
+    </Sheet>
   );
 }
 
@@ -1224,7 +1312,7 @@ export function recapMois(s, mk) {
     enveloppes: EP_PARTS.map((p) => ({ label: p.label, prevu: num(fixes[p.k]), fait: !!mm[p.k]?.fait, solde: env.tot[p.k] || 0 })),
     imprevus: imprevusMois(s, mk).map((d) => ({ ...d.data, env: envL[d.data.env] || 'Imprévus' })).sort(byDate),
     sorties: b.sorties.map((d) => d.data),
-    loyer: lo ? { verse: !!lo.data.verse, montant: num(lo.data.montant), lignes: lo.data.lignes || [] } : null,
+    loyer: lo ? { verse: loyerRecu(lo.data) > 0, montant: loyerRecu(lo.data), lignes: lo.data.lignes || [] } : null,
   };
 }
 

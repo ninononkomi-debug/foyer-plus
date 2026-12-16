@@ -2,7 +2,7 @@
 import { num, today, monthKey, addMonths, addDays, daysBetween, dateFr, money } from './format.js';
 import { factTotals, caisses, marketParam, PARTS, clienteName, clienteStats, empruntsOuverts, empruntStats, marketMonth, encaissements } from './market.js';
 import { tasksOn, lateTasks, isDone, aboStatus, aboLabel } from './agenda.js';
-import { budgetMois, bilanMois, tontinesEnCours, enveloppesFoyer, revenusFixes, periodeActuelle, FOYER_START, feu, cibleEpargne, moisSalaire } from '../screens/FoyerV2.jsx';
+import { budgetMois, bilanMois, tontinesEnCours, enveloppesFoyer, revenusFixes, periodeActuelle, FOYER_START, feu, cibleEpargne, moisSalaire, loyerVersements } from '../screens/FoyerV2.jsx';
 import { promessesEnRetard, affStats } from '../screens/Affectation.jsx';
 
 const pctEvol = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
@@ -110,7 +110,7 @@ export function journal(s, sections) {
     for (const e of encaissements(s)) out.push({ date: e.date, lib: `Paiement ${clienteName(s, e.facture)}`, sub: e.facture.data.numero, v: e.montant, src: 'market' });
     for (const m of s.list('om_mouvement')) out.push({ date: m.data.date, lib: m.data.motif, sub: `Enveloppe ${PARTS.find((p) => p.k === m.data.part)?.short || ''}`, v: -num(m.data.montant), src: 'market' });
   }
-  for (const l of s.list('loyer_mois')) if (l.data.verse) out.push({ date: l.data.date || `${l.data.mois}-28`, lib: 'Loyer reçu', sub: l.data.mois, v: num(l.data.montant), src: 'foyer' });
+  for (const l of s.list('loyer_mois')) for (const v of loyerVersements(l.data)) out.push({ date: v.date || `${l.data.mois}-28`, lib: 'Loyer reçu', sub: l.data.mois, v: num(v.montant), src: 'foyer' });
   for (const r of revenusFixes(s)) {
     for (const [mk, f] of Object.entries(r.data.faits || {})) {
       for (const c of r.data.charges || []) if (f[c.id]) out.push({ date: typeof f[c.id] === 'string' && f[c.id].length === 10 ? f[c.id] : `${mk}-01`, lib: c.nom, sub: r.data.titulaire === 'monsieur' ? 'Charge · Monsieur' : 'Charge · Moi', v: -num(c.montant), src: 'foyer' });
