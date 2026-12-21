@@ -367,36 +367,274 @@ function versements(ctx, on, y, pays) {
   return y + 26;
 }
 
-// ---------------- FACTURE ----------------
+// ---------------- FACTURE (présentation « carte », bleu → turquoise) ----------------
+const N = { blue: '#2D47B8', navy: '#16233F', teal: '#1FA6A6', gold: '#F2B54A', orange: '#EE7A4A', ink: '#1B2440', muted: '#5D6780',
+  card: '#FFFFFF', line: '#E5EAF2', soft: '#F3F8FB', green: '#16865A', greenBg: '#E3F5EC', amber: '#B66A06', amberBg: '#FFF1DC', blueBg: '#E6EEFB' };
+const NST = { route: ['En route', N.amber, N.amberBg], dispo: ['Disponible', N.blue, N.blueBg], livre: ['Déjà livré', N.green, N.greenBg] };
+const STAT = { paid: ['Soldée', N.green, N.greenBg], part: ['Acompte versé', N.amber, N.amberBg], unpaid: ['En attente de paiement', '#fff', N.orange] };
+const grad = (ctx, x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, N.blue); g.addColorStop(1, N.teal); return g; };
+function shadowCard(ctx, x, y, w, h, r = 22) {
+  ctx.save(); ctx.shadowColor = 'rgba(22,35,63,0.10)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = N.card; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.restore();
+}
+function nPill(ctx, x, y, text, fg, bg, size = 19) {
+  ctx.font = F(700, size);
+  const w = ctx.measureText(text).width + 26;
+  ctx.fillStyle = bg; rr(ctx, x, y, w, size + 16, (size + 16) / 2); ctx.fill();
+  ctx.fillStyle = fg; ctx.fillText(text, x + 13, y + size + 5);
+  return w;
+}
+function nFond(ctx, h) {
+  const g = ctx.createLinearGradient(0, 0, W, h);
+  g.addColorStop(0, '#F7FBFD'); g.addColorStop(1, '#EEF6F8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, h);
+  ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = N.teal;
+  ctx.beginPath(); ctx.moveTo(W - 380, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 380); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, h * 0.55); ctx.lineTo(260, h * 0.7); ctx.lineTo(0, h * 0.85); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// En-tête : logo + nom à gauche, carte « FACTURE » à droite
+function nHead(ctx, on, b, title, refs) {
+  const y = 56;
+  const L = 150;
+  if (on && logoImg) {
+    ctx.save(); ctx.beginPath(); ctx.arc(PAD + 30 + L / 2, y + L / 2, L / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(logoImg, PAD + 30, y, L, L); ctx.restore();
+  }
+  const cx = PAD + 30 + L / 2;
+  if (on) {
+    ctx.textAlign = 'center';
+    ctx.font = F(800, 46); ctx.fillStyle = N.navy; ctx.fillText(b.nom || 'OrlyMarket', cx, y + L + 58);
+    ctx.font = F(600, 18); ctx.fillStyle = N.muted;
+    const sl = (b.slogan || 'Boutique en ligne').toUpperCase();
+    ctx.fillText(sl, cx, y + L + 92);
+    const sw = ctx.measureText(sl).width;
+    ctx.fillStyle = N.teal; ctx.fillRect(cx - sw / 2 - 60, y + L + 85, 46, 2); ctx.fillRect(cx + sw / 2 + 14, y + L + 85, 46, 2);
+    ctx.textAlign = 'left';
+  }
+  // carte titre
+  const cw = 470, x = W - PAD - cw, th = 78;
+  const rowH = 44;
+  const ch = th + 24 + refs.length * rowH + 12;
+  if (on) {
+    shadowCard(ctx, x, y, cw, ch);
+    ctx.save(); rr(ctx, x, y, cw, ch, 22); ctx.clip();
+    ctx.fillStyle = grad(ctx, x, 0, x + cw, 0); ctx.fillRect(x, y, cw, th); ctx.restore();
+    ctx.textAlign = 'center'; ctx.font = F(800, 46); ctx.fillStyle = '#fff'; ctx.fillText(title, x + cw / 2, y + 56); ctx.textAlign = 'left';
+    refs.forEach(([l, v, pill], i) => {
+      const yy = y + th + 24 + i * rowH;
+      ctx.font = F(800, 20); ctx.fillStyle = N.ink; ctx.fillText(l, x + 26, yy + 22);
+      const lw = ctx.measureText(l).width;
+      if (pill) nPill(ctx, x + 26 + lw + 10, yy - 2, v, pill[0], pill[1], 18);
+      else { ctx.font = F(600, 21); ctx.fillStyle = N.ink; ctx.fillText(v, x + 26 + lw + 10, yy + 22); }
+    });
+  }
+  return Math.max(y + L + 120, y + ch + 40);
+}
+// Deux cartes : Émetteur / Facturé à
+function nParties(ctx, on, y, b, cliente) {
+  const w = (W - 2 * PAD - 28) / 2;
+  const em = [b.slogan || 'Boutique en ligne', b.adresse, b.whatsapp && `WhatsApp : ${b.whatsapp}`].filter(Boolean);
+  const cl = [cliente.telephone && `Tél. : ${cliente.telephone}`, cliente.quartier].filter(Boolean);
+  const h = 112 + Math.max(em.length, cl.length, 1) * 34;
+  [[`ÉMETTEUR :`, b.nom || 'OrlyMarket', em, PAD], ['FACTURÉ À :', cliente.nom || 'Cliente', cl, PAD + w + 28]].forEach(([lab, nom, lines, x]) => {
+    if (!on) return;
+    shadowCard(ctx, x, y, w, h, 20);
+    ctx.save(); rr(ctx, x, y, w, h, 20); ctx.clip();
+    const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, N.blue); g.addColorStop(0.6, N.teal); g.addColorStop(1, N.gold);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, 8); ctx.restore();
+    ctx.font = F(800, 20); ctx.fillStyle = N.navy; ctx.fillText(lab, x + 26, y + 50);
+    ctx.font = F(800, 30); ctx.fillStyle = N.ink; ctx.fillText(nom, x + 26, y + 90);
+    ctx.font = F(600, 21); ctx.fillStyle = N.muted;
+    lines.forEach((t, i) => ctx.fillText(t, x + 26, y + 128 + i * 34));
+  });
+  return y + h + 40;
+}
+// Tableau des articles en carte, en-tête en dégradé
+function nTable(ctx, on, y, cols, rows) {
+  const x0 = PAD, width = W - 2 * PAD, headH = 64, pad = 18;
+  ctx.font = F(600, 23);
+  const hs = rows.map((r) => {
+    if (r.group) return 56;
+    const nl = Math.max(...r.cells.map((v, i) => (cols[i].pill ? 1 : wrap(ctx, String(v ?? ''), cols[i].w - 2 * pad).length)));
+    return 30 + nl * 32 + 10;
+  });
+  const H = headH + hs.reduce((a, h) => a + h, 0);
+  if (on) {
+    shadowCard(ctx, x0, y, width, H, 22);
+    ctx.save(); rr(ctx, x0, y, width, H, 22); ctx.clip();
+    ctx.fillStyle = grad(ctx, x0, 0, x0 + width, 0); ctx.fillRect(x0, y, width, headH);
+    ctx.font = F(800, 19); ctx.fillStyle = '#fff';
+    let x = x0;
+    for (const c of cols) { ctx.textAlign = c.a || 'left'; ctx.fillText(c.t, c.a === 'right' ? x + c.w - pad : c.a === 'center' ? x + c.w / 2 : x + pad, y + 40); x += c.w; }
+    ctx.textAlign = 'left';
+    let yy = y + headH;
+    rows.forEach((r, ri) => {
+      const h = hs[ri];
+      if (r.group) {
+        ctx.fillStyle = N.soft; ctx.fillRect(x0, yy, width, h);
+        ctx.font = F(800, 21); ctx.fillStyle = N.blue; ctx.fillText(r.group, x0 + pad, yy + 36);
+        if (r.right) { ctx.textAlign = 'right'; ctx.fillText(r.right, x0 + width - pad, yy + 36); ctx.textAlign = 'left'; }
+      } else {
+        let x = x0;
+        r.cells.forEach((v, i) => {
+          const c = cols[i];
+          if (c.pill && v) {
+            const [t, fg, bg] = v; ctx.font = F(700, 17);
+            const pw = ctx.measureText(t).width + 24;
+            nPill(ctx, x + (c.w - pw) / 2, yy + h / 2 - 17, t, fg, bg, 17);
+          } else {
+            ctx.font = F(c.bold ? 700 : 600, 23); ctx.fillStyle = N.ink; ctx.textAlign = c.a || 'left';
+            const tx = c.a === 'right' ? x + c.w - pad : c.a === 'center' ? x + c.w / 2 : x + pad;
+            const ls = wrap(ctx, String(v ?? ''), c.w - 2 * pad);
+            const top = yy + (h - ls.length * 32) / 2 + 24;
+            ls.forEach((ln, li) => ctx.fillText(ln, tx, top + li * 32));
+            ctx.textAlign = 'left';
+          }
+          x += c.w;
+        });
+      }
+      if (ri < rows.length - 1) { ctx.fillStyle = N.line; ctx.fillRect(x0 + 16, yy + h - 1, width - 32, 2); }
+      yy += h;
+    });
+    ctx.restore();
+  }
+  return y + H;
+}
+// Carte des totaux à droite, avec la ligne « TOTAL NET À PAYER » en dégradé
+function nTotaux(ctx, on, y, rows) {
+  const w = 560, x0 = W - PAD - w, lh = 52, bigH = 82;
+  const lastBig = rows.length && rows[rows.length - 1].big;
+  const h = 18 + rows.reduce((a, r) => a + (r.big ? bigH : lh), 0) + (lastBig ? 0 : 18);
+  if (on) {
+    shadowCard(ctx, x0, y, w, h, 22);
+    ctx.save(); rr(ctx, x0, y, w, h, 22); ctx.clip();
+    let yy = y + 18;
+    rows.forEach((r, i) => {
+      if (r.big) {
+        ctx.save(); ctx.fillStyle = r.fill || grad(ctx, x0, 0, x0 + w, 0); ctx.fillRect(x0, yy, w, bigH); ctx.restore();
+        ctx.font = F(800, 25); ctx.fillStyle = '#fff'; ctx.fillText(r.l, x0 + 26, yy + bigH / 2 + 9);
+        ctx.textAlign = 'right'; ctx.font = F(800, 32); ctx.fillText(r.v, x0 + w - 26, yy + bigH / 2 + 11); ctx.textAlign = 'left';
+        yy += bigH;
+      } else {
+        ctx.font = F(r.bold ? 800 : 600, 22); ctx.fillStyle = N.ink; ctx.fillText(r.l, x0 + 26, yy + 34);
+        ctx.textAlign = 'right'; ctx.font = F(800, 23); ctx.fillStyle = r.vfg || N.ink; ctx.fillText(r.v, x0 + w - 26, yy + 34); ctx.textAlign = 'left';
+        const next = rows[i + 1];
+        if (next && !next.big) { ctx.fillStyle = N.line; ctx.fillRect(x0 + 26, yy + lh - 2, w - 52, 2); }
+        yy += lh;
+      }
+    });
+    ctx.restore();
+    ctx.save(); ctx.strokeStyle = 'rgba(242,181,74,0.45)'; ctx.lineWidth = 2; rr(ctx, x0, y, w, h, 22); ctx.stroke(); ctx.restore();
+  }
+  return y + h + 40;
+}
+// Encadré « Informations de règlement & livraison »
+function nInfos(ctx, on, y, titre, puces) {
+  const x0 = PAD, w = W - 2 * PAD, tw = w - 80;
+  ctx.font = F(600, 22);
+  const lines = puces.map((p) => wrap(ctx, p, tw));
+  const h = 78 + lines.reduce((a, ls) => a + ls.length * 32 + 6, 0) + 18;
+  if (on) {
+    ctx.fillStyle = 'rgba(31,166,166,0.07)'; rr(ctx, x0, y, w, h, 20); ctx.fill();
+    ctx.strokeStyle = 'rgba(31,166,166,0.35)'; ctx.lineWidth = 2; rr(ctx, x0, y, w, h, 20); ctx.stroke();
+    ctx.save(); rr(ctx, x0, y, w, h, 20); ctx.clip(); ctx.fillStyle = N.teal; ctx.fillRect(x0, y, 8, h); ctx.restore();
+    ctx.font = F(800, 23); ctx.fillStyle = N.navy; ctx.fillText(titre, x0 + 34, y + 48);
+    let yy = y + 78;
+    lines.forEach((ls) => {
+      ctx.fillStyle = N.teal; ctx.beginPath(); ctx.arc(x0 + 42, yy + 16, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = F(600, 22); ctx.fillStyle = N.ink;
+      ls.forEach((ln, i) => ctx.fillText(ln, x0 + 58, yy + 24 + i * 32));
+      yy += ls.length * 32 + 6;
+    });
+  }
+  return y + h + 40;
+}
+function nFooter(ctx, on, y, b) {
+  const h = 92;
+  if (on) {
+    ctx.fillStyle = grad(ctx, 0, 0, W, 0); ctx.fillRect(0, y, W, h);
+    ctx.fillStyle = N.gold; ctx.fillRect(0, y, W, 5);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.font = F(700, 22); ctx.fillText(b.merci || 'Merci pour votre confiance !', W / 2, y + 42);
+    ctx.font = F(600, 18);
+    ctx.fillText([b.nom || 'OrlyMarket', b.slogan, b.adresse, b.whatsapp && `WhatsApp ${b.whatsapp}`].filter(Boolean).join('  —  '), W / 2, y + 72);
+    ctx.textAlign = 'left';
+  }
+  return y + h;
+}
+function nCompose(draw) {
+  const probe = document.createElement('canvas').getContext('2d');
+  const h = draw(probe, false);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = Math.ceil(h);
+  const ctx = c.getContext('2d');
+  nFond(ctx, c.height);
+  draw(ctx, true);
+  return c;
+}
+const N_COLS = () => {
+  const iw = W - 2 * PAD;
+  return [
+    { t: 'DÉSIGNATION', w: iw - 90 - 190 - 200 - 190 },
+    { t: 'QTÉ', w: 90, a: 'center', bold: true },
+    { t: 'PRIX UNITAIRE', w: 190, a: 'right' },
+    { t: 'MONTANT', w: 200, a: 'right', bold: true },
+    { t: 'STATUT', w: 190, a: 'center', pill: true },
+  ];
+};
+const nRows = (d) => (d.lignes || []).map((l) => {
+  const q = num(l.qte) || 1;
+  return { cells: [l.designation, String(q), money(l.pv), money(q * num(l.pv)), NST[l.statut || 'route']] };
+});
+const modesDe = (pays) => [...new Set(pays.map((p) => MODE_L[p.mode] || 'Espèces'))].join(' / ');
+const versLignes = (pays) => pays.map((p) => `Versement du ${dateFr(p.date)} : ${money(p.montant)} (${MODE_L[p.mode] || 'Espèces'})`);
+function nVersements(ctx, on, y, pays) {
+  if (!pays.length) return y;
+  ctx.font = F(800, 22); if (on) { ctx.fillStyle = N.navy; ctx.fillText('VERSEMENTS REÇUS', PAD, y + 24); }
+  y += 44;
+  const iw = W - 2 * PAD;
+  y = nTable(ctx, on, y, [{ t: 'DATE DU VERSEMENT', w: 300 }, { t: 'MODE DE PAIEMENT', w: iw - 300 - 260 }, { t: 'MONTANT', w: 260, a: 'right', bold: true }],
+    pays.map((p) => ({ cells: [dateFr(p.date), MODE_L[p.mode] || 'Espèces', money(p.montant)] })));
+  return y + 40;
+}
+
 export async function invoiceCanvas({ facture, cliente, boutique }) {
   await Promise.all([fontsReady(), loadLogo()]);
   const d = facture.data;
   const t = factTotals(facture);
-  return compose((ctx, on) => {
-    let y = docHead(ctx, on, boutique, 'FACTURE', cliente || {}, [['N°', d.numero], ['Date :', dateFr(d.date)]]);
-    y = table(ctx, on, y, ART_COLS(), artRows(d));
-    y += 26;
-    const rec = [{ l: `Total brut (${t.nb} pièce${t.nb > 1 ? 's' : ''})`, v: money(t.sousTotal) }];
-    if (t.remise > 0) rec.push({ l: `Remise${d.remise_type === 'pct' ? ` (${num(d.remise)} %)` : ''}`, v: `- ${money(t.remise)}`, vfg: C.primary });
-    if (num(d.livraison)) rec.push({ l: 'Frais de livraison', v: `+ ${money(d.livraison)}` });
-    rec.push({ l: 'NET À PAYER', v: money(t.total), bold: true, fill: C.ink, fg: '#fff' });
-    if (t.paye > 0) rec.push({ l: 'Déjà versé', v: `- ${money(t.paye)}`, vfg: C.green });
-    rec.push(t.reste > 0 ? { l: 'RESTE À PAYER', v: money(t.reste), big: true, fill: C.primary, fg: '#fff' } : { l: 'FACTURE SOLDÉE', v: money(t.total), big: true, fill: C.green, fg: '#fff' });
-    y = recap(ctx, on, y, rec);
-    y = lettres(ctx, on, y + 30, t.total, 'facture');
-    y = versements(ctx, on, y, d.paiements || []);
-    if (d.note_cliente) {
-      ctx.font = F(600, 23);
-      const nl = wrap(ctx, `Note : ${d.note_cliente}`, W - 2 * PAD);
-      nl.forEach((ln, i) => { if (on) { ctx.fillStyle = C.muted; ctx.fillText(ln, PAD, y + 24 + i * 32); } });
-      y += nl.length * 32 + 20;
+  const pays = d.paiements || [];
+  const st = STAT[t.statut] || STAT.unpaid;
+  return nCompose((ctx, on) => {
+    const refs = [['N° FACTURE :', d.numero], ['DATE :', dateFr(d.date)], ['STATUT :', st[0], [st[1], st[2]]]];
+    if (pays.length) refs.push(['MODE DE PAIEMENT :', modesDe(pays)]);
+    let y = nHead(ctx, on, boutique, 'FACTURE', refs);
+    y = nParties(ctx, on, y, boutique, cliente || {});
+    y = nTable(ctx, on, y, N_COLS(), nRows(d));
+    y += 40;
+    const rec = [{ l: `Total brut (${t.nb} pièce${t.nb > 1 ? 's' : ''}) :`, v: money(t.sousTotal) }];
+    if (t.remise > 0) rec.push({ l: `Remise${d.remise_type === 'pct' ? ` (${num(d.remise)} %)` : ''} :`, v: `- ${money(t.remise)}`, vfg: N.green });
+    if (num(d.livraison)) rec.push({ l: 'Frais de livraison :', v: `+ ${money(d.livraison)}` });
+    rec.push({ l: 'TOTAL NET À PAYER :', v: money(t.total), big: true });
+    if (t.paye > 0) {
+      rec.push({ l: 'Déjà versé :', v: `- ${money(t.paye)}`, vfg: N.green });
+      rec.push(t.reste > 0 ? { l: 'RESTE À PAYER :', v: money(t.reste), big: true, fill: N.orange } : { l: 'FACTURE SOLDÉE', v: '✓', big: true, fill: N.green });
     }
-    return footer(ctx, on, y + 10, boutique);
+    y = nTotaux(ctx, on, y, rec);
+    y = nVersements(ctx, on, y, pays);
+    const puces = [`Arrêtée la présente facture à la somme de ${enLettres(t.total)} francs CFA (${money(t.total)}).`];
+    const sts = (d.lignes || []).map((l) => l.statut || 'route');
+    if (sts.length && sts.every((x) => x === 'livre')) puces.push('Tous les articles ont été livrés.');
+    else if (sts.some((x) => x !== 'livre')) puces.push(`${sts.filter((x) => x !== 'livre').length} article(s) pas encore livré(s).`);
+    puces.push(t.reste > 0 ? `Règlement attendu : ${money(t.reste)}.` : 'Facture entièrement réglée. Merci !');
+    if (d.note_cliente) puces.push(`Note : ${d.note_cliente}`);
+    y = nInfos(ctx, on, y, 'INFORMATIONS DE RÈGLEMENT & LIVRAISON', puces);
+    return nFooter(ctx, on, y, boutique);
   });
 }
 
 // ---------------- RELEVÉ DES PAIEMENTS ----------------
-// Une seule facture : même présentation que la facture, centrée sur les versements.
+// Une seule facture : même présentation que la facture.
 // Plusieurs factures : les articles sont regroupés par facture dans un seul tableau.
 export async function statementCanvas({ factures, cliente, boutique }) {
   const fs = [...factures].sort((a, b) => (a.data.date || '').localeCompare(b.data.date || ''));
@@ -407,29 +645,34 @@ export async function statementCanvas({ factures, cliente, boutique }) {
   const gReste = Math.max(0, gTotal - gPaye);
   const now = new Date();
   const dstr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-  return compose((ctx, on) => {
-    let y = docHead(ctx, on, boutique, 'FACTURES', cliente || {}, [['Nombre :', String(fs.length)], ['Au', dstr]]);
+  const pays = [];
+  fs.forEach((f) => (f.data.paiements || []).forEach((p) => pays.push(p)));
+  pays.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const st = gReste === 0 ? STAT.paid : gPaye > 0 ? STAT.part : STAT.unpaid;
+  return nCompose((ctx, on) => {
+    let y = nHead(ctx, on, boutique, 'FACTURES', [['NOMBRE :', String(fs.length)], ['AU :', dstr], ['STATUT :', st[0], [st[1], st[2]]]]);
+    y = nParties(ctx, on, y, boutique, cliente || {});
     const rows = [];
     fs.forEach((f) => {
       const t = factTotals(f);
       rows.push({ group: `Facture N° ${f.data.numero} du ${dateFr(f.data.date)}`, right: `Net : ${money(t.total)}` });
-      rows.push(...artRows(f.data));
-      if (t.remise > 0) rows.push({ cells: ['', `Remise${f.data.remise_type === 'pct' ? ` (${num(f.data.remise)} %)` : ''}`, '', `- ${money(t.remise)}`] });
-      if (num(f.data.livraison)) rows.push({ cells: ['', 'Frais de livraison', '', money(f.data.livraison)] });
+      rows.push(...nRows(f.data));
+      if (t.remise > 0) rows.push({ cells: [`Remise${f.data.remise_type === 'pct' ? ` (${num(f.data.remise)} %)` : ''}`, '', '', `- ${money(t.remise)}`, null] });
+      if (num(f.data.livraison)) rows.push({ cells: ['Frais de livraison', '', '', money(f.data.livraison), null] });
     });
-    y = table(ctx, on, y, ART_COLS(), rows);
-    y += 26;
-    y = recap(ctx, on, y, [
-      { l: 'Total des factures', v: money(gTotal), bold: true },
-      { l: 'Déjà versé', v: `- ${money(gPaye)}`, vfg: C.green },
-      gReste > 0 ? { l: 'RESTE À PAYER', v: money(gReste), big: true, fill: C.primary, fg: '#fff' } : { l: 'TOUT EST PAYÉ', v: money(gPaye), big: true, fill: C.green, fg: '#fff' },
+    y = nTable(ctx, on, y, N_COLS(), rows);
+    y += 40;
+    y = nTotaux(ctx, on, y, [
+      { l: 'Total des factures :', v: money(gTotal), bold: true },
+      { l: 'Déjà versé :', v: `- ${money(gPaye)}`, vfg: N.green },
+      gReste > 0 ? { l: 'RESTE À PAYER :', v: money(gReste), big: true, fill: N.orange } : { l: 'TOUT EST PAYÉ', v: '✓', big: true, fill: N.green },
     ]);
-    y += 30;
-    const pays = [];
-    fs.forEach((f) => (f.data.paiements || []).forEach((p) => pays.push(p)));
-    pays.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    y = versements(ctx, on, y, pays);
-    return footer(ctx, on, y + 10, boutique);
+    y = nVersements(ctx, on, y, pays);
+    y = nInfos(ctx, on, y, 'INFORMATIONS DE RÈGLEMENT', [
+      `Montant total des factures : ${enLettres(gTotal)} francs CFA (${money(gTotal)}).`,
+      gReste > 0 ? `Règlement attendu : ${money(gReste)}.` : 'Toutes les factures sont réglées. Merci !',
+    ]);
+    return nFooter(ctx, on, y, boutique);
   });
 }
 
