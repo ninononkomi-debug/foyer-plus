@@ -6,7 +6,7 @@ import { num, monthKey, monthLabel, dateFr, money, today } from './format.js';
 
 function scopeLabel(r) { return r.household_id ? 'Foyer' : 'Perso'; }
 
-async function deliver(base64, filename, mime) {
+export async function deliver(base64, filename, mime) {
   if (isNative) {
     const res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
     await Share.share({ title: filename, files: [res.uri], dialogTitle: 'Enregistrer ou partager' });

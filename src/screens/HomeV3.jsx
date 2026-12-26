@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Bell, BarChart3, CalendarDays, ListChecks, ClipboardList, CalendarCog, ReceiptText, ChevronRight } from 'lucide-react';
+import { Eye, EyeOff, Bell, BarChart3, CalendarDays, ListChecks, ClipboardList, CalendarCog, ReceiptText, ChevronRight, ShoppingCart } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { money, monthLabel } from '../lib/format.js';
 import { alertes, valeurNette, semaine } from '../lib/overview.js';
@@ -93,6 +93,7 @@ export default function HomeV3({ go, sections }) {
       </section>
 
       <div className="h3-short">
+        <button className="wide" onClick={() => go('courses')}><ShoppingCart size={20} />Courses du mois</button>
         <button onClick={() => go('agenda')}><CalendarDays size={20} />Agenda</button>
         <button onClick={() => go('taches')}><ListChecks size={20} />Tâches</button>
         <button onClick={() => go('besoins')}><ClipboardList size={20} />Besoins</button>

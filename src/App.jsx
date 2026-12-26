@@ -24,6 +24,7 @@ import { setupBg, bgForeground } from './lib/bg.js';
 import Agenda from './screens/Agenda.jsx';
 import FoyerV2, { normaliserFoyer } from './screens/FoyerV2.jsx';
 import Besoins from './screens/Besoins.jsx';
+import Courses from './screens/Courses.jsx';
 import Settings, { usePrefs } from './screens/Settings.jsx';
 import { AuthScreen, NewPasswordScreen } from './screens/Auth.jsx';
 import { LockScreen, PinSetup } from './screens/Lock.jsx';
@@ -146,7 +147,7 @@ function Main({ onLogout }) {
   const scrollRef = useRef();
 
   const [noter, setNoter] = useState(false);
-  const PAGES = { home: 1, market: 1, foyer: 1, argent: 1, agenda: 1, besoins: 1, journal: 1, rapports: 1, notifs: 1, profil: 1, taches: 1, settings: 1 };
+  const PAGES = { home: 1, market: 1, foyer: 1, argent: 1, agenda: 1, besoins: 1, courses: 1, journal: 1, rapports: 1, notifs: 1, profil: 1, taches: 1, settings: 1 };
   const ARGENT = { enveloppes: 1, epargne: 1, imprevus: 1, dettes: 1, tontines: 1, repartir: 1 };
   const go = (k) => {
     let [base, a] = String(k).split(':');
@@ -178,6 +179,7 @@ function Main({ onLogout }) {
   else if (page === 'argent') screen = <FoyerV2 key={`a-${arg || 'enveloppes'}`} group="argent" initial={arg} isOrly={sections.market} />;
   else if (page === 'agenda') screen = <Agenda key={arg || 'jour'} initial={arg} />;
   else if (page === 'besoins') screen = <Besoins />;
+  else if (page === 'courses') screen = <Courses />;
   else if (page === 'journal') screen = <Journal sections={sections} onAdd={() => setForm({})} />;
   else if (page === 'rapports') screen = <Rapports sections={sections} />;
   else if (page === 'notifs') screen = <Notifs go={go} sections={sections} />;
