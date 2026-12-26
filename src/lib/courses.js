@@ -12,7 +12,7 @@ export const LIEUX = [
 export const RAYONS = ['Légumes', 'Feuilles vertes', 'Fruits', 'Féculents', 'Légumes secs', 'Condiments', 'Poisson et œufs', 'Viande et volaille', 'Charcuterie', 'Épicerie', 'Lait et petit-déjeuner', 'Maison', 'Boissons', 'Toilette', 'Autres'];
 
 // n : nouveau (absent du cahier, budget proposé) · d : doux pour l'estomac · x : à limiter pour l'estomac
-// b : quantité dans la liste de base
+// b : quantité dans la liste de base à 2 · g : quantité à 5 (sinon la même)
 const A = (id, nom, lieu, rayon, u, p, o = {}) => ({ id, nom, lieu, rayon, u, p, ...o });
 export const CATALOGUE = [
   // ---- Venez-voir
@@ -42,12 +42,12 @@ export const CATALOGUE = [
   A('patate', 'Patate douce', 'marche', 'Féculents', 'lot', 2000, { b: 1, d: 1 }),
   A('pdt', 'Pomme de terre', 'marche', 'Féculents', 'lot', 2000, { b: 1, d: 1 }),
   A('taro', 'Taro', 'marche', 'Féculents', 'lot', 1000, { b: 1, d: 1 }),
-  A('attieke', 'Attiéké', 'marche', 'Féculents', 'lot', 2000, { b: 1 }),
+  A('attieke', 'Attiéké', 'marche', 'Féculents', 'lot', 2000, { g: 1 }),
   A('gari', 'Gari', 'marche', 'Féculents', 'lot', 1000, {}),
   A('batonmanioc', 'Bâton de manioc', 'marche', 'Féculents', 'lot', 1000, { n: 1 }),
   A('igname', 'Igname', 'marche', 'Féculents', 'pièce', 2000, { n: 1, d: 1 }),
   A('haricotrouge', 'Haricots rouges secs', 'marche', 'Légumes secs', 'kg', 1500, { n: 1 }),
-  A('niebe', 'Niébé (cornille)', 'marche', 'Légumes secs', 'kg', 1500, { b: 1, n: 1 }),
+  A('niebe', 'Niébé (cornille)', 'marche', 'Légumes secs', 'kg', 1500, { b: 1, g: 2, n: 1 }),
   A('lentille', 'Lentilles', 'marche', 'Légumes secs', 'kg', 1500, { n: 1 }),
   A('arachide', "Pâte d'arachide", 'marche', 'Légumes secs', 'pot', 500, { b: 1 }),
   A('oignon', 'Oignon', 'marche', 'Condiments', 'lot', 1000, { b: 1 }),
@@ -71,16 +71,16 @@ export const CATALOGUE = [
   A('sachets', 'Lot de sachets', 'marche', 'Maison', 'lot', 1000, { b: 1 }),
   // ---- CKDO
   A('oeufs', 'Œufs (plaquette de 30)', 'ckdo', 'Poisson et œufs', 'plaquette', 4000, { b: 1, n: 1, d: 1 }),
-  A('sardinebelma', 'Sardine Belma', 'ckdo', 'Poisson et œufs', 'boîte', 575, { b: 3 }),
+  A('sardinebelma', 'Sardine Belma', 'ckdo', 'Poisson et œufs', 'boîte', 575, { b: 2, g: 3 }),
   A('thon', 'Miettes de thon', 'ckdo', 'Poisson et œufs', 'boîte', 800, {}),
   A('avoine', 'Quaker (avoine)', 'ckdo', 'Lait et petit-déjeuner', 'boîte', 1800, { b: 1, d: 1 }),
   A('nido', 'Lait Nido', 'ckdo', 'Lait et petit-déjeuner', 'boîte', 5600, {}),
-  A('bocage', 'Lait Bocage (poche)', 'ckdo', 'Lait et petit-déjeuner', 'poche', 4600, { b: 1 }),
+  A('bocage', 'Lait Bocage (poche)', 'ckdo', 'Lait et petit-déjeuner', 'poche', 4600, { b: 1, g: 0 }),
   A('yaourt', 'Yaourt nature', 'ckdo', 'Lait et petit-déjeuner', 'pack', 1500, { b: 1, n: 1, d: 1 }),
   A('vachequirit', 'Fromage Vache qui rit', 'ckdo', 'Lait et petit-déjeuner', 'boîte', 1200, {}),
   A('sucre', 'Sucre', 'ckdo', 'Épicerie', 'paquet', 1000, { b: 1 }),
   A('miel', 'Miel', 'ckdo', 'Épicerie', 'pot', 2500, { n: 1 }),
-  A('spaghetti', 'Spaghetti', 'ckdo', 'Épicerie', 'paquet', 700, { b: 3, d: 1 }),
+  A('spaghetti', 'Spaghetti', 'ckdo', 'Épicerie', 'paquet', 700, { b: 2, g: 3, d: 1 }),
   A('tomatespelees', 'Tomates pelées', 'ckdo', 'Épicerie', 'boîte', 825, {}),
   A('petitspoisp', 'Petits pois (petite boîte)', 'ckdo', 'Épicerie', 'boîte', 900, {}),
   A('petitspoisg', 'Petits pois (grande boîte)', 'ckdo', 'Épicerie', 'boîte', 1500, {}),
@@ -99,7 +99,7 @@ export const CATALOGUE = [
   A('poubelle', 'Sacs poubelle 50 L', 'ckdo', 'Maison', 'rouleau', 1600, { b: 1 }),
   A('eponge', 'Éponges', 'ckdo', 'Maison', 'paquet', 500, { b: 1 }),
   // ---- Volaille et surgelés
-  A('riz', 'Riz', 'volaille', 'Féculents', 'sac', 4500, { b: 1, d: 1 }),
+  A('riz', 'Riz', 'volaille', 'Féculents', 'sac', 4500, { b: 1, g: 2, d: 1 }),
   A('cuisse', 'Cuisses de poulet (carton)', 'volaille', 'Viande et volaille', 'carton', 10500, { b: 1, d: 1, f: 1 }),
   A('ailes', 'Ailes de poulet (carton)', 'volaille', 'Viande et volaille', 'carton', 13500, { f: 1 }),
   A('dindon', 'Dindon', 'volaille', 'Viande et volaille', 'kg', 2350, { b: 2, d: 1, f: 1 }),
@@ -109,8 +109,8 @@ export const CATALOGUE = [
   A('queue', 'Queue', 'volaille', 'Viande et volaille', 'kg', 3350, { x: 1, f: 1 }),
   A('cotis', 'Côtis', 'volaille', 'Viande et volaille', 'kg', 0, { f: 1 }),
   A('hamburger', 'Hamburger', 'volaille', 'Viande et volaille', 'paquet', 850, {}),
-  A('poissoncarton', 'Poisson (carton)', 'volaille', 'Poisson et œufs', 'carton', 10000, { b: 1, d: 1, f: 1 }),
-  A('poisson', 'Poisson (petit lot)', 'volaille', 'Poisson et œufs', 'lot', 3500, { d: 1, f: 1 }),
+  A('poissoncarton', 'Poisson (carton)', 'volaille', 'Poisson et œufs', 'carton', 10000, { g: 1, d: 1, f: 1 }),
+  A('poisson', 'Poisson (petit lot)', 'volaille', 'Poisson et œufs', 'lot', 3500, { b: 1, g: 0, d: 1, f: 1 }),
   A('saucisse', 'Saucisse', 'volaille', 'Charcuterie', 'paquet', 700, { x: 1 }),
   A('toulouse', 'Saucisse de Toulouse', 'volaille', 'Charcuterie', 'paquet', 3750, { x: 1 }),
   A('saucisson', 'Saucisson', 'volaille', 'Charcuterie', 'pièce', 1600, { x: 1 }),
@@ -141,7 +141,8 @@ export function catalogue(cfg = {}) {
     .map((a) => (prix[a.id] !== undefined ? { ...a, p: prix[a.id], n: 0 } : a));
 }
 export const ligneDe = (a, q = 1) => ({ id: a.id, nom: a.nom, lieu: a.lieu, rayon: a.rayon, u: a.u, q, p: num(a.p) });
-export const listeDeBase = (cat) => cat.filter((a) => a.b).map((a) => ligneDe(a, a.b));
+const qBase = (a, pers) => (pers > 2 ? a.g ?? a.b : a.b) || 0;
+export const listeDeBase = (cat, pers = 2) => cat.filter((a) => qBase(a, pers)).map((a) => ligneDe(a, qBase(a, pers)));
 
 // ---------- Calculs ----------
 export const fumage = (l, t) => (!l.fume ? 0 : num(l.fume.n) * (l.fume.mode === 'carton' ? num(t.fumCarton) : num(t.fumKg)));

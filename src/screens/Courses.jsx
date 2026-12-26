@@ -134,7 +134,8 @@ function Preparer({ s, mk, cat, lignes, lieu, setLieu, T, maj, majLigne, retirer
         <section className="card">
           <b>Par où commencer ?</b>
           {precedent && <button className="btn primary full" onClick={reprendre}>Reprendre ma liste de {monthLabel(precedent.data.mois)}</button>}
-          <button className={`btn ${precedent ? 'soft' : 'primary'} full`} onClick={() => { maj(() => ({ lignes: listeDeBase(cat) })); toast('Liste équilibrée cochée ✓'); }}>Cocher la liste équilibrée</button>
+          <p className="small">Cocher une liste équilibrée pour :</p>
+          <div className="row gap">{[[2, '2 personnes'], [5, '5 personnes']].map(([n, l]) => <button key={n} className={`btn ${precedent ? 'soft' : 'primary'} grow`} onClick={() => { maj(() => ({ lignes: listeDeBase(cat, n) })); toast(`Liste pour ${l} cochée ✓`); }}>{l}</button>)}</div>
           <p className="muted small">Ou cochez vous-même les articles ci-dessous.</p>
         </section>
       )}
