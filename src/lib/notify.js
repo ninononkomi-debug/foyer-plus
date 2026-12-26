@@ -49,7 +49,7 @@ async function doRefresh(store) {
   const perm = await LocalNotifications.checkPermissions();
   if (perm.display !== 'granted') return;
   if (!channelDone) {
-    try { await LocalNotifications.createChannel({ id: 'foyer', name: 'Rappels Orly', importance: 4, visibility: 0 }); } catch (e) { /* */ }
+    try { await LocalNotifications.createChannel({ id: 'foyer', name: 'Rappels Orly Gestion', importance: 4, visibility: 0 }); } catch (e) { /* */ }
     try { await LocalNotifications.createChannel({ id: 'taches', name: 'Tâches à l’heure', importance: 5, visibility: 0, vibration: true }); } catch (e) { /* */ }
     channelDone = true;
   }
@@ -64,7 +64,7 @@ async function doRefresh(store) {
   let id = 100;
   const add = (title, body, when, channelId = 'foyer') => {
     if (when <= now) return;
-    list.push({ id: id++, title, body, schedule: { at: when, allowWhileIdle: true }, channelId, smallIcon: 'ic_stat_foyer', iconColor: '#D3145A' });
+    list.push({ id: id++, title, body, schedule: { at: when, allowWhileIdle: true }, channelId, smallIcon: 'ic_stat_foyer', iconColor: '#8C0F2E' });
   };
 
   // Tâches de la journée : à l'heure prévue (moins le rappel) + résumé du matin
@@ -159,7 +159,7 @@ async function doRefresh(store) {
     const v = await checkUpdate();
     if (v && localStorage.getItem('fp:updnotif') !== v) {
       localStorage.setItem('fp:updnotif', v);
-      list.push({ id: 2, title: 'Mise à jour disponible ✨', body: `La version ${v.replace(/^v/, '')} d'Orly est prête. Ouvrez l'application et appuyez sur « Installer ».`, schedule: { at: new Date(Date.now() + 4000), allowWhileIdle: true }, channelId: 'foyer', smallIcon: 'ic_stat_foyer', iconColor: '#D3145A' });
+      list.push({ id: 2, title: 'Mise à jour disponible ✨', body: `La version ${v.replace(/^v/, '')} d'Orly Gestion est prête. Ouvrez l'application et appuyez sur « Installer ».`, schedule: { at: new Date(Date.now() + 4000), allowWhileIdle: true }, channelId: 'foyer', smallIcon: 'ic_stat_foyer', iconColor: '#8C0F2E' });
     }
   } catch (e) { /* */ }
   list.sort((a, b) => (a.schedule.at?.getTime?.() || 0) - (b.schedule.at?.getTime?.() || 0));
@@ -170,7 +170,7 @@ export { num };
 // Test : une notification dans 1 minute, pour vérifier qu'elle arrive application fermée
 export async function testNotif() {
   if (!isNative) return false;
-  await LocalNotifications.schedule({ notifications: [{ id: 4999, title: 'Test Orly ✅', body: 'Les notifications arrivent bien, même application fermée.', schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true }, channelId: 'taches', smallIcon: 'ic_stat_foyer', iconColor: '#7B2FBE' }] });
+  await LocalNotifications.schedule({ notifications: [{ id: 4999, title: 'Test Orly Gestion ✅', body: 'Les notifications arrivent bien, même application fermée.', schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true }, channelId: 'taches', smallIcon: 'ic_stat_foyer', iconColor: '#8C0F2E' }] });
   return true;
 }
 
@@ -199,7 +199,7 @@ export async function notifyPartnerChanges(store, changes) {
       const quoi = (LIB[rec.module] || (() => 'une information'))(rec.data);
       const verbe = rec.deleted ? 'a supprimé' : before ? 'a modifié' : 'a ajouté';
       partnerId = partnerId >= 5900 ? 5000 : partnerId + 1;
-      return { id: partnerId, title: 'Foyer : nouveauté 🏠', body: `${qui} ${verbe} ${quoi}.`, schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true }, channelId: 'foyer', smallIcon: 'ic_stat_foyer', iconColor: '#7B2FBE' };
+      return { id: partnerId, title: 'Foyer : nouveauté 🏠', body: `${qui} ${verbe} ${quoi}.`, schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true }, channelId: 'foyer', smallIcon: 'ic_stat_foyer', iconColor: '#8C0F2E' };
     });
     if (notifs.length > 1) notifs.splice(0, notifs.length, { ...notifs[notifs.length - 1], title: `${changes.length} nouveautés dans le foyer`, body: notifs.map((n) => n.body).join(' ') });
     await LocalNotifications.schedule({ notifications: notifs });

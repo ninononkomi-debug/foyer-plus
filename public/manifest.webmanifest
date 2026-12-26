@@ -1,10 +1,10 @@
 {
-  "name": "Orly",
-  "short_name": "Orly",
+  "name": "Orly Gestion",
+  "short_name": "Orly Gestion",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#D3145A",
-  "theme_color": "#D3145A",
+  "background_color": "#FAD4DA",
+  "theme_color": "#FAD4DA",
   "lang": "fr",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

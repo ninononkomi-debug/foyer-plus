@@ -80,14 +80,14 @@ export async function exportPdf(store, mk, scope = 'tout') {
   const autoTable = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const M = (v) => money(v).replace(/ | /g, ' ');
-  const violet = [211, 20, 90], rose = [161, 10, 66];
+  const violet = [140, 15, 46], rose = [166, 26, 61];
   doc.setFillColor(...violet);
   doc.rect(0, 0, 210, 30, 'F');
   doc.setFillColor(...rose);
   doc.rect(140, 0, 70, 30, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(20);
-  doc.text('Orly', 14, 14);
+  doc.text('Orly Gestion', 14, 14);
   doc.setFontSize(11);
   doc.text(`Relevé de ${monthLabel(mk)}${scope === 'perso' ? ' · Personnel' : scope === 'foyer' ? ' · Foyer' : ''}`, 14, 22);
   doc.text(`Édité le ${dateFr(today())}`, 196, 22, { align: 'right' });
@@ -138,7 +138,7 @@ export async function exportPdf(store, mk, scope = 'tout') {
     doc.setPage(i);
     doc.setFontSize(8);
     doc.setTextColor(140);
-    doc.text(`Orly · page ${i}/${pages}`, 105, 290, { align: 'center' });
+    doc.text(`Orly Gestion · page ${i}/${pages}`, 105, 290, { align: 'center' });
   }
   const b64 = doc.output('datauristring').split(',')[1];
   await deliver(b64, `Orly_releve_${mk}.pdf`, 'application/pdf');

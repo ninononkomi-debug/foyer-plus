@@ -49,7 +49,7 @@ export function AuthScreen() {
     <div className="auth">
       <div className="auth-top">
         <span className="logo big brand-o">O</span>
-        <h1 className="wordmark">Orly</h1>
+        <h1 className="wordmark">Orly Gestion</h1>
         <p>Mon commerce, mon foyer, mes journées. Tout au même endroit.</p>
       </div>
       <form className="auth-card" onSubmit={submit}>

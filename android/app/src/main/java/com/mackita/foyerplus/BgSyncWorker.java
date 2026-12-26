@@ -122,7 +122,7 @@ public class BgSyncWorker extends Worker {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm != null && nm.getNotificationChannel("foyer") == null)
-                nm.createNotificationChannel(new NotificationChannel("foyer", "Rappels Orly", NotificationManager.IMPORTANCE_HIGH));
+                nm.createNotificationChannel(new NotificationChannel("foyer", "Rappels Orly Gestion", NotificationManager.IMPORTANCE_HIGH));
         }
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         PendingIntent pi = open == null ? null : PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

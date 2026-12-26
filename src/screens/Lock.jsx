@@ -68,7 +68,7 @@ export function PinSetup({ user, onDone }) {
       <div className="lock">
         <div className="brand"><Fingerprint size={64} /></div>
         <h2>Utiliser votre empreinte ?</h2>
-        <p className="muted center">Déverrouillez Orly d'un simple toucher. Le code PIN reste disponible.</p>
+        <p className="muted center">Déverrouillez Orly Gestion d'un simple toucher. Le code PIN reste disponible.</p>
         <button className="btn primary full" onClick={async () => { if (await biometryAuth()) setPrefs(user.id, { bio: true }); onDone(); }}>Activer l'empreinte</button>
         <button className="btn ghost full" onClick={onDone}>Plus tard</button>
       </div>

@@ -80,7 +80,7 @@ export default function Settings({ go, onLogout, sections, setSections }) {
       </div>
 
       {!LOCAL_MODE && <button className="btn ghost danger-t full mt" onClick={() => setSheet('logout')}><LogOut size={18} /> Se déconnecter</button>}
-      <p className="muted center small">Orly version {APP_VERSION} · données chiffrées en transit et protégées par votre code</p>
+      <p className="muted center small">Orly Gestion version {APP_VERSION} · données chiffrées en transit et protégées par votre code</p>
 
       {sheet === 'profil' && <ProfilSheet onClose={() => setSheet(null)} />}
       {sheet === 'foyer' && <FoyerSheet onClose={() => setSheet(null)} />}
@@ -137,7 +137,7 @@ function FoyerSheet({ onClose }) {
   };
   const h = s.household;
   const members = s.members.filter((m) => m.household_id === s.householdId);
-  const invite = `Rejoins notre foyer sur l'application Orly 🏠\nCode d'invitation : ${h?.invite_code}\n(Réglages › Mon foyer › Rejoindre un foyer)`;
+  const invite = `Rejoins notre foyer sur l'application Orly Gestion 🏠\nCode d'invitation : ${h?.invite_code}\n(Réglages › Mon foyer › Rejoindre un foyer)`;
   return (
     <Sheet title="Mon foyer" onClose={onClose}>
       {!h ? (
@@ -154,7 +154,7 @@ function FoyerSheet({ onClose }) {
         <>
           <div className="hero small"><p>Foyer</p><h2>{h.name}</h2></div>
           <h3 className="sec-t">Inviter mon conjoint</h3>
-          <p className="muted small">Votre conjoint installe l'application Orly, crée son compte, puis saisit ce code dans Réglages › Mon foyer.</p>
+          <p className="muted small">Votre conjoint installe l'application Orly Gestion, crée son compte, puis saisit ce code dans Réglages › Mon foyer.</p>
           <div className="invite-code">{h.invite_code}</div>
           <div className="row gap">
             <button className="btn soft grow" onClick={() => { navigator.clipboard?.writeText(h.invite_code); toast('Code copié ✓'); }}><Copy size={16} /> Copier</button>
@@ -264,8 +264,8 @@ function BgEtat() {
       {st === 'sql' && <p className="small" style={{ color: '#C2410C' }}>Pas encore activé : il manque une étape côté serveur (Supabase). Votre assistant vous a envoyé le code à coller.</p>}
       {st === 'err' && <p className="small" style={{ color: '#C2410C' }}>Pas encore activé ({bgStatus.msg || 'pas de connexion'}). Rouvrez l'application avec internet.</p>}
       {!bat && <>
-        <p className="small" style={{ color: '#C2410C' }}>Le téléphone met Orly en veille et bloque les rappels quand l'application est fermée.</p>
-        <button className="btn primary full" onClick={askBattery}>Ne pas mettre Orly en veille</button>
+        <p className="small" style={{ color: '#C2410C' }}>Le téléphone met Orly Gestion en veille et bloque les rappels quand l'application est fermée.</p>
+        <button className="btn primary full" onClick={askBattery}>Ne pas mettre Orly Gestion en veille</button>
       </>}
       <button className="btn soft full" onClick={async () => { await testNotif(); toast('Fermez l’application : une notification arrive dans 1 minute'); }}>Tester : notification dans 1 minute</button>
     </section>

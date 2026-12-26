@@ -677,7 +677,7 @@ export async function statementCanvas({ factures, cliente, boutique }) {
 }
 
 // ---------------- RÉCAP MENSUEL DU FOYER ----------------
-const V = { deep: '#4C1D95', main: '#7C3AED', pink: '#DB2777', soft: '#F3EEFF', gold: '#B7791F' };
+const V = { deep: '#8C0F2E', main: '#A61A3D', pink: '#B8284A', soft: '#FCF1F3', gold: '#B7791F' };
 const LVL = { green: ['#15803D', 'TOUT EST RÉPARTI'], orange: ['#C2410C', 'À SURVEILLER'], red: ['#B91C1C', 'AU ROUGE'], wait: ['#475569', 'EN ATTENTE'] };
 export async function foyerRecapCanvas(r) {
   await fontsReady();
@@ -688,7 +688,7 @@ export async function foyerRecapCanvas(r) {
       const g = ctx.createLinearGradient(0, 0, W, 220);
       g.addColorStop(0, V.deep); g.addColorStop(0.6, V.main); g.addColorStop(1, V.pink);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, 220);
-      ctx.fillStyle = '#fff'; ctx.font = F(700, 24); ctx.fillText('ORLY · FOYER', PAD, 66);
+      ctx.fillStyle = '#fff'; ctx.font = F(700, 24); ctx.fillText('ORLY GESTION · FOYER', PAD, 66);
       ctx.font = F(800, 54); ctx.fillText('Récap du mois', PAD, 134);
       ctx.font = F(600, 26); ctx.fillText(r.titre, PAD, 180);
       ctx.textAlign = 'right'; ctx.font = F(600, 21); ctx.fillText(`Édité le ${r.edite}`, W - PAD, 66); ctx.textAlign = 'left';
@@ -752,7 +752,7 @@ export async function foyerRecapCanvas(r) {
       y += 36;
     }
     // pied
-    if (on) { ctx.fillStyle = V.soft; ctx.fillRect(0, y, W, 110); ctx.textAlign = 'center'; ctx.font = F(700, 24); ctx.fillStyle = V.deep; ctx.fillText('Chaque franc a sa place.', W / 2, y + 50); ctx.font = F(600, 20); ctx.fillStyle = C.muted; ctx.fillText('Orly · suivi du foyer', W / 2, y + 82); ctx.textAlign = 'left'; }
+    if (on) { ctx.fillStyle = V.soft; ctx.fillRect(0, y, W, 110); ctx.textAlign = 'center'; ctx.font = F(700, 24); ctx.fillStyle = V.deep; ctx.fillText('Chaque franc a sa place.', W / 2, y + 50); ctx.font = F(600, 20); ctx.fillStyle = C.muted; ctx.fillText('Orly Gestion · suivi du foyer', W / 2, y + 82); ctx.textAlign = 'left'; }
     return y + 110;
   });
 }
@@ -761,13 +761,13 @@ export async function foyerRecapCanvas(r) {
 function bandeau(ctx, on, kicker, title, sub, right) {
   if (on) {
     const g = ctx.createLinearGradient(0, 0, W, 220);
-    g.addColorStop(0, '#0F1E36'); g.addColorStop(1, '#1D3A66');
+    g.addColorStop(0, '#8C0F2E'); g.addColorStop(1, '#A61A3D');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, 220);
-    ctx.fillStyle = '#C9A45C'; ctx.fillRect(0, 216, W, 4);
-    ctx.fillStyle = '#C9D3E3'; ctx.font = F(700, 22); ctx.fillText(kicker, PAD, 64);
+    ctx.fillStyle = '#F0C987'; ctx.fillRect(0, 216, W, 4);
+    ctx.fillStyle = '#FBE3E8'; ctx.font = F(700, 22); ctx.fillText(kicker, PAD, 64);
     ctx.fillStyle = '#fff'; ctx.font = F(800, 50); ctx.fillText(title, PAD, 132);
-    ctx.font = F(600, 25); ctx.fillStyle = '#E8EEF8'; ctx.fillText(sub, PAD, 180);
-    if (right) { ctx.textAlign = 'right'; ctx.font = F(600, 21); ctx.fillStyle = '#C9D3E3'; ctx.fillText(right, W - PAD, 64); ctx.textAlign = 'left'; }
+    ctx.font = F(600, 25); ctx.fillStyle = '#FBE3E8'; ctx.fillText(sub, PAD, 180);
+    if (right) { ctx.textAlign = 'right'; ctx.font = F(600, 21); ctx.fillStyle = '#FBE3E8'; ctx.fillText(right, W - PAD, 64); ctx.textAlign = 'left'; }
   }
   return 260;
 }
@@ -775,7 +775,7 @@ function parties(ctx, on, y, gauche, droite) {
   const w = (W - 2 * PAD - 24) / 2;
   [[gauche, PAD], [droite, PAD + w + 24]].forEach(([b, x]) => {
     if (on) {
-      ctx.fillStyle = '#F3F5F8'; rr(ctx, x, y, w, 118, 18); ctx.fill();
+      ctx.fillStyle = '#FCF1F3'; rr(ctx, x, y, w, 118, 18); ctx.fill();
       ctx.fillStyle = C.muted; ctx.font = F(700, 19); ctx.fillText(b[0], x + 24, y + 40);
       ctx.fillStyle = C.ink; ctx.font = F(800, 27); ctx.fillText(b[1], x + 24, y + 84);
     }
@@ -816,7 +816,7 @@ export async function loyerRecuCanvas(r) {
       ]);
     }
     y += 40;
-    if (on) { ctx.fillStyle = '#F3F5F8'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText(`${r.bailleur} · merci pour votre règlement`, W / 2, y + 58); ctx.textAlign = 'left'; }
+    if (on) { ctx.fillStyle = '#FCF1F3'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText(`${r.bailleur} · merci pour votre règlement`, W / 2, y + 58); ctx.textAlign = 'left'; }
     return y + 100;
   });
 }
@@ -837,7 +837,7 @@ export async function loyerRepartCanvas(r) {
       { l: reste === 0 ? 'TOUT EST RÉPARTI' : reste > 0 ? 'RESTE À RÉPARTIR' : 'DÉPASSEMENT', v: money(Math.abs(reste)), big: true, fill: reste === 0 ? '#0E7A53' : reste > 0 ? '#C2650A' : '#B42318', fg: '#fff' },
     ]);
     y += 40;
-    if (on) { ctx.fillStyle = '#F3F5F8'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText('Orly · suivi du foyer', W / 2, y + 58); ctx.textAlign = 'left'; }
+    if (on) { ctx.fillStyle = '#FCF1F3'; ctx.fillRect(0, y, W, 100); ctx.textAlign = 'center'; ctx.font = F(600, 21); ctx.fillStyle = C.muted; ctx.fillText('Orly Gestion · suivi du foyer', W / 2, y + 58); ctx.textAlign = 'left'; }
     return y + 100;
   });
 }

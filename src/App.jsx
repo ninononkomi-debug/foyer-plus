@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { House as Home2, BarChart3, Wallet, ShoppingBag, CalendarDays, Plus, ChevronLeft } from 'lucide-react';
+import { House as Home2, ShoppingCart, Wallet, ShoppingBag, CalendarDays, Plus, ChevronLeft } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { supabase } from './lib/supabase.js';
 import { store, useStore } from './lib/store.js';
@@ -187,7 +187,7 @@ function Main({ onLogout }) {
   else if (page === 'profil') screen = <Settings go={go} onLogout={onLogout} sections={sections} setSections={setSections} />;
   else screen = <HomeV3 go={go} sections={sections} />;
 
-  const NAV = [['home', Home2, 'Accueil'], ['foyer', BarChart3, 'Budget'], ['+'], ['argent', Wallet, 'Mon argent'],
+  const NAV = [['home', Home2, 'Accueil'], ['courses', ShoppingCart, 'Courses'], ['+'], ['argent', Wallet, 'Argent'],
     sections.market ? ['market', ShoppingBag, 'Boutique'] : ['agenda', CalendarDays, 'Agenda']];
   const isMain = NAV.some((n) => n[0] === page);
   return (

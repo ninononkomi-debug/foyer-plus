@@ -59,10 +59,10 @@ export async function biometryAvailable() {
 export async function biometryAuth() {
   try {
     await BiometricAuth.authenticate({
-      reason: 'Déverrouiller Orly',
+      reason: 'Déverrouiller Orly Gestion',
       cancelTitle: 'Utiliser le code',
       allowDeviceCredential: false,
-      androidTitle: 'Orly',
+      androidTitle: 'Orly Gestion',
       androidSubtitle: 'Déverrouillez avec votre empreinte',
       androidConfirmationRequired: false,
     });
