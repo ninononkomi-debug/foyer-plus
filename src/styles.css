@@ -821,3 +821,15 @@ b.pos, .pos { color: var(--pos); } b.gold { color: #8A6A2B; } b.neg, .neg { colo
 :root[data-theme="dark"] .recu-line.ok b { color: #9BE3C1; }
 :root[data-theme="dark"] .noter-in small { color: #B9DCCB; }
 :root[data-theme="dark"] .syncline button { color: var(--brand-t); }
+
+/* boutique : prix de vente */
+.px-rep { display: flex; flex-direction: column; gap: 10px; } .px-rep h3 { font-size: 17px; }
+.px-l { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 58px; padding: 8px 0; border-top: 1px solid var(--line); }
+.px-l b { display: block; font-size: 15.5px; } .px-l small { color: var(--muted); font-size: 13px; } .px-l .right { text-align: right; white-space: nowrap; } .px-l b.px-p { font-size: 19px; color: var(--brand-t); }
+.px-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.px-res { flex-shrink: 0; border-radius: 20px; background: var(--rosee); padding: 16px; display: flex; flex-direction: column; gap: 8px; } .px-big { font-size: 38px; line-height: 1; font-weight: 800; color: var(--brand-t); } .px-res p { font-size: 14.5px; line-height: 1.4; }
+.px-nb { display: flex; flex-direction: column; gap: 6px; font-size: 14px; } .px-tw { overflow-x: auto; margin: 0 -10px; }
+.px-t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .px-t :is(th, td) { padding: 10px 3px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+.px-t thead th { border-top: 0; font-size: 11px; letter-spacing: -.02em; } .px-t :is(th, td):first-child { text-align: left; } .px-t tbody th { font-weight: 700; color: var(--brand-t); } .px-t tbody tr:nth-child(odd) { background: var(--soft); }
+.px-reg { list-style: none; font-size: 13.5px; display: flex; flex-direction: column; gap: 3px; }
+.px-reg { padding: 0; margin: 0; } .line-edit .px-2 .money-input > span { display: none; }

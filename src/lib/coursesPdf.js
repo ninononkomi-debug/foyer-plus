@@ -9,7 +9,7 @@ export async function pdfCourses(mk, lignes, t, lieu) {
   const { jsPDF } = await import('jspdf');
   const autoTable = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const navy = [15, 30, 54];
+  const navy = [140, 15, 46];
   const lieux = LIEUX.filter((l) => (!lieu || l.k === lieu) && lignes.some((x) => x.lieu === l.k));
   doc.setFillColor(...navy); doc.rect(0, 0, 210, 24, 'F');
   doc.setTextColor(255); doc.setFontSize(17); doc.text(T(`Courses de ${monthLabel(mk)}`), 12, 15);
@@ -23,7 +23,7 @@ export async function pdfCourses(mk, lignes, t, lieu) {
       body: ls.map((l) => ['', T(l.nom + (l.fume ? ` (à fumer : ${money(fumage(l, t))})` : '')), T(`${qteTxt(l.rq ?? l.q)} ${uniteTxt(l.rq ?? l.q, l.u)}`), reel(l) ? T(money(reel(l))) : '', l.ok ? T(money(reel(l))) : '']),
       foot: [['', 'Total', '', T(money(ls.reduce((x, l) => x + reel(l), 0))), '']],
       showFoot: 'lastPage',
-      headStyles: { fillColor: navy, textColor: 255 }, footStyles: { fillColor: [238, 242, 248], textColor: navy },
+      headStyles: { fillColor: navy, textColor: 255 }, footStyles: { fillColor: [252, 233, 236], textColor: navy },
       styles: { fontSize: 10.5, cellPadding: 1.7, textColor: 20 },
       columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 30 }, 3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 30, halign: 'right' } },
       didParseCell: (d) => { if (d.section !== 'body' && d.column.index >= 3) d.cell.styles.halign = 'right'; },

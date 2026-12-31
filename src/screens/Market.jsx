@@ -7,6 +7,7 @@ import {
   nextNumero, clienteName, clienteStats, caisses, marketMonth, migrateOldSales,
 } from '../lib/market.js';
 import { invoiceCanvas, statementCanvas, shareCanvas } from '../lib/docImage.js';
+import { Prix, PrixForm, PrixReglages, ReprendrePrix } from './Prix.jsx';
 import { CorrigerSoldeFields } from './FoyerV2.jsx';
 import { ScreenHead, Fab, Sheet, Field, MoneyInput, Segmented, Empty, Confirm, useToast, MonthNav, Progress } from '../components/ui.jsx';
 
@@ -28,12 +29,13 @@ export default function Market({ go, month, setMonth, initial }) {
     <div className="screen">
       <ScreenHead title="Boutique" sub={`OrlyMarket · ${monthLabel(month)} · visible par vous seule`}
         right={<button className="icon-btn" onClick={() => setSheet({ k: 'boutique' })} aria-label="Informations de la boutique"><Settings2 size={21} /></button>} />
-      <Segmented value={tab} onChange={setTab} options={[['factures', 'Factures'], ['clientes', 'Clientes'], ['caisses', 'Enveloppes']]} />
+      <Segmented value={tab} onChange={setTab} options={[['factures', 'Factures'], ['prix', 'Prix'], ['clientes', 'Clientes'], ['caisses', 'Enveloppes']]} />
       {tab === 'factures' && <Factures month={month} setMonth={setMonth} open={setSheet} />}
+      {tab === 'prix' && <Prix open={setSheet} />}
       {tab === 'clientes' && <Clientes open={setSheet} />}
       {tab === 'caisses' && <Caisses open={setSheet} />}
 
-      {tab !== 'caisses' && <Fab onClick={() => setSheet(tab === 'clientes' ? { k: 'clienteForm' } : { k: 'factForm' })} label={tab === 'clientes' ? 'Nouvelle cliente' : 'Nouvelle facture'} icon={<Plus size={26} />} />}
+      {(tab === 'factures' || tab === 'clientes') && <Fab onClick={() => setSheet(tab === 'clientes' ? { k: 'clienteForm' } : { k: 'factForm' })} label={tab === 'clientes' ? 'Nouvelle cliente' : 'Nouvelle facture'} icon={<Plus size={26} />} />}
 
       {sheet?.k === 'factForm' && <FactureForm rec={sheet.rec} clienteId={sheet.cliente} onClose={() => setSheet(null)} onSaved={(f) => setSheet({ k: 'fact', id: f.id })} />}
       {sheet?.k === 'fact' && <FactureDetail id={sheet.id} open={setSheet} onClose={() => setSheet(null)} />}
@@ -43,6 +45,8 @@ export default function Market({ go, month, setMonth, initial }) {
       {sheet?.k === 'img' && <ImageSheet {...sheet} onClose={() => setSheet(sheet.back || null)} />}
       {sheet?.k === 'boutique' && <BoutiqueSheet onClose={() => setSheet(null)} />}
       {sheet?.k === 'part' && <PartSheet part={sheet.part} onClose={() => setSheet(null)} />}
+      {sheet?.k === 'prixForm' && <PrixForm {...sheet} onClose={() => setSheet(null)} />}
+      {sheet?.k === 'prixReg' && <PrixReglages onClose={() => setSheet(null)} />}
       {sheet?.k === 'pct' && <PctSheet onClose={() => setSheet(null)} />}
     </div>
   );
@@ -158,6 +162,10 @@ function FactureForm({ rec, clienteId, onClose, onSaved }) {
         </div>
       )}
       <h3 className="sec-t">Articles</h3>
+      <ReprendrePrix onPick={(a) => setD((x) => {
+        const i = x.lignes.findIndex((l) => !(l.designation || '').trim() && !num(l.pv));
+        return { ...x, lignes: i >= 0 ? x.lignes.map((l, j) => (j === i ? { ...l, ...a } : l)) : [...x.lignes, { id: uid(), qte: 1, ...a }] };
+      })} />
       {d.lignes.map((l, i) => {
         const q = num(l.qte) || 1;
         return (
